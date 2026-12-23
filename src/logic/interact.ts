@@ -1,7 +1,6 @@
 /*
  * 主人公の目の前に何があるかを調べ、話す内容を決める。
  */
-import { pick } from './clock';
 import { DIRS, OPP } from './dir';
 import type { Entity } from './entities';
 import { at, inside, scene } from './world';
@@ -32,9 +31,7 @@ export function examine(hero: Entity): Examined | null {
   if (npc) {
     npc.dir = OPP[hero.dir];
     npc.talking = true;
-    const lines = pick(npc.lines) ?? [];
-    if (!lines.length) return null;
-    const pages = lines[npc.li % lines.length];
+    const pages = npc.lines[npc.li % npc.lines.length];
     npc.li++;
     return { name: npc.name, pages, npc, found: true };
   }
@@ -46,11 +43,10 @@ export function examine(hero: Entity): Examined | null {
   if (!inside(fx, fy)) return null;
 
   const b = s.bmap[fy][fx];
-  const doorMsg = pick(b?.msg);
-  if (b && doorMsg && fx === b.door && fy === b.y + b.h - 1) return { name: '', pages: doorMsg, npc: null, found: true };
+  if (b && b.msg && fx === b.door && fy === b.y + b.h - 1) return { name: '', pages: b.msg, npc: null, found: true };
   if (b) return { name: '', pages: WALL_MESSAGE, npc: null, found: false };
 
   const c = s.map[fy][fx];
-  const pages = pick(c === 's' ? s.def.signs?.[`${fx},${fy}`] : s.def.examine[c]);
+  const pages = c === 's' ? s.def.signs?.[`${fx},${fy}`] : s.def.examine[c];
   return pages ? { name: '', pages, npc: null, found: true } : null;
 }
