@@ -1,0 +1,136 @@
+/*
+ * 背景（地面・建物・木など、動かないもの）を一度だけ描く。
+ */
+import { K, T } from '../config';
+import { BUILDINGS, type Building } from '../data/map';
+import { H, W, isPath, map } from '../logic/world';
+import { fill, makeCanvas } from './canvas';
+
+let g: CanvasRenderingContext2D;
+const R = (x: number, y: number, w: number, h: number, c: string) => fill(g, x, y, w, h, c);
+
+/** マスごとに決まった乱数（毎回同じ模様になる） */
+function rnd(x: number, y: number, i: number) {
+  let h = (x * 374761393 + y * 668265263 + i * 362437) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function grass(x: number, y: number) {
+  const X = x * T, Y = y * T;
+  R(X, Y, T, T, '#5fb34a');
+  for (let i = 0; i < 4; i++) { const px = X + ((rnd(x, y, i) * 13) | 0), py = Y + ((rnd(x, y, i + 9) * 13) | 0); R(px, py, 1, 2, '#4a9a3c'); R(px + 2, py + 1, 1, 1, '#4a9a3c'); }
+  if (rnd(x, y, 30) < 0.35) R(X + ((rnd(x, y, 31) * 13) | 0), Y + ((rnd(x, y, 32) * 13) | 0), 2, 1, '#7cc95c');
+}
+
+function path(x: number, y: number) {
+  const X = x * T, Y = y * T;
+  R(X, Y, T, T, '#e3c48c');
+  for (let i = 0; i < 3; i++) R(X + 1 + ((rnd(x, y, i) * 13) | 0), Y + 1 + ((rnd(x, y, i + 5) * 13) | 0), 2, 1, '#c9a56c');
+  for (let i = 0; i < 2; i++) R(X + 1 + ((rnd(x, y, i + 20) * 13) | 0), Y + 1 + ((rnd(x, y, i + 25) * 13) | 0), 1, 1, '#f2dcae');
+  // 道のふち
+  if (!isPath(x, y - 1)) R(X, Y, T, 1, '#b8955e');
+  if (!isPath(x, y + 1)) R(X, Y + 15, T, 1, '#b8955e');
+  if (!isPath(x - 1, y)) R(X, Y, 1, T, '#b8955e');
+  if (!isPath(x + 1, y)) R(X + 15, Y, 1, T, '#b8955e');
+}
+
+function flowers(x: number, y: number) {
+  grass(x, y);
+  const cols = ['#f4f4f4', '#ffcd75', '#ef7d57', '#e47ab4'];
+  for (let i = 0; i < 3; i++) {
+    const px = x * T + 2 + ((rnd(x, y, i + 40) * 10) | 0), py = y * T + 2 + ((rnd(x, y, i + 50) * 10) | 0), c = cols[(rnd(x, y, i + 60) * 4) | 0];
+    R(px, py - 1, 1, 1, c); R(px - 1, py, 1, 1, c); R(px + 1, py, 1, 1, c); R(px, py + 1, 1, 1, c); R(px, py, 1, 1, '#ffe36e'); R(px, py + 2, 1, 2, '#3f8f3a');
+  }
+}
+
+const TREE = ['....kkkkkkkk....', '..kkllllgggggk..', '.klllggggggggGk.', '.kllggggggggGGk.', 'kllgggggggggGGGk', 'klgggggggggGGGGk', 'kgggggggggGGGGGk', 'kggggggggGGGGGGk', '.kgggggGGGGGGGk.', '.kGGgGGGGGGGGGk.', '..kkGGGGGGGGkk..', '....kkkttkkk....', '......kttk......', '......kttk......', '.....kttttk.....', '.....kkkkkk.....'];
+const TPAL: Record<string, string> = { l: '#7cc95c', g: '#3f9a3f', G: '#2b6e36', t: '#8a5a2b' };
+
+function tree(x: number, y: number) {
+  grass(x, y);
+  R(x * T + 3, y * T + 14, 10, 2, '#3d8a33');
+  TREE.forEach((r, j) => { for (let i = 0; i < 16; i++) { const c = r[i]; if (c !== '.') R(x * T + i, y * T + j, 1, 1, c === 'k' ? K : TPAL[c]); } });
+}
+
+function well(x: number, y: number) {
+  grass(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 2, Y + 7, 12, 9, K); R(X + 3, Y + 8, 10, 7, '#94b0c2'); R(X + 3, Y + 11, 10, 1, '#6f8aa0'); R(X + 7, Y + 13, 1, 2, '#6f8aa0'); R(X + 4, Y + 8, 8, 2, '#1d3a5a');
+  R(X + 3, Y + 2, 2, 6, K); R(X + 11, Y + 2, 2, 6, K); R(X + 3, Y + 3, 1, 5, '#8a5a2b'); R(X + 11, Y + 3, 1, 5, '#8a5a2b');
+  R(X + 1, Y, 14, 4, K); R(X + 2, Y + 1, 12, 2, '#b0503a'); R(X + 2, Y + 1, 12, 1, '#d06a50'); R(X + 7, Y + 4, 2, 3, '#5a3a1e');
+}
+
+function barrel(x: number, y: number) {
+  grass(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 3, Y + 2, 10, 13, K); R(X + 2, Y + 4, 12, 9, K); R(X + 4, Y + 3, 8, 11, '#a8642c'); R(X + 3, Y + 5, 10, 7, '#a8642c');
+  R(X + 4, Y + 3, 8, 2, '#c98a4b'); R(X + 3, Y + 6, 10, 1, '#5d3a1e'); R(X + 3, Y + 11, 10, 1, '#5d3a1e'); R(X + 5, Y + 7, 1, 3, '#c98a4b'); R(X + 4, Y + 15, 8, 1, '#3d8a33');
+}
+
+function sign(x: number, y: number) {
+  grass(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 7, Y + 9, 2, 6, K); R(X + 7, Y + 9, 1, 6, '#6b4420'); R(X + 2, Y + 2, 12, 8, K); R(X + 3, Y + 3, 10, 6, '#c98a4b'); R(X + 3, Y + 3, 10, 1, '#e0a866');
+  R(X + 5, Y + 5, 6, 1, '#6b4420'); R(X + 5, Y + 7, 4, 1, '#6b4420'); R(X + 6, Y + 15, 4, 1, '#3d8a33');
+}
+
+/** 扉の上の看板 */
+function icon(type: NonNullable<Building['icon']>, x: number, y: number) {
+  R(x, y, 14, 10, K); R(x + 1, y + 1, 12, 8, '#e9d3a4');
+  if (type === 'bed') { R(x + 3, y + 3, 3, 2, '#f4f4f4'); R(x + 3, y + 5, 8, 2, '#c0444f'); R(x + 2, y + 3, 1, 5, '#6b4420'); R(x + 11, y + 5, 1, 3, '#6b4420'); }
+  if (type === 'pot') { R(x + 6, y + 2, 2, 1, '#6b4420'); R(x + 6, y + 3, 2, 1, '#94b0c2'); R(x + 5, y + 4, 4, 4, '#41a6f6'); R(x + 5, y + 4, 1, 1, '#bfe9ff'); }
+  if (type === 'ham') { R(x + 3, y + 2, 6, 3, '#566c86'); R(x + 3, y + 2, 6, 1, '#94b0c2'); R(x + 7, y + 5, 2, 3, '#8a5a2b'); }
+}
+
+function building(b: Building) {
+  const X = b.x * T, Y = b.y * T, PW = b.w * T, PH = b.h * T, [rc, rd, rl] = b.roof;
+  R(X + 3, Y + PH - 1, PW - 4, 2, '#3d8a33');
+  // 壁
+  R(X + 2, Y + 27, PW - 4, PH - 27, K); R(X + 3, Y + 28, PW - 6, PH - 29, '#f1e3c6');
+  R(X + 3, Y + 28, PW - 6, 3, '#7a4a2a'); R(X + 3, Y + 28, 3, PH - 29, '#7a4a2a'); R(X + PW - 6, Y + 28, 3, PH - 29, '#7a4a2a');
+  R(X + 3, Y + PH - 5, PW - 6, 4, '#8f8f9c'); for (let i = X + 5; i < X + PW - 4; i += 6) R(i, Y + PH - 5, 1, 4, '#6e6e7c');
+  // 窓
+  const d = b.door - b.x;
+  for (let i = 1; i <= b.w - 2; i++) {
+    if (i === d) continue;
+    const wx = X + i * T + 3, wy = Y + 37;
+    R(wx, wy, 10, 11, K); R(wx + 1, wy + 1, 8, 9, '#41a6f6'); R(wx + 1, wy + 1, 3, 3, '#9fe4ff'); R(wx + 5, wy + 1, 1, 9, '#5d3a1e'); R(wx + 1, wy + 5, 8, 1, '#5d3a1e'); R(wx - 1, wy + 11, 12, 2, '#7a4a2a');
+  }
+  // 扉
+  const dx = b.door * T;
+  R(dx + 1, Y + 41, 14, PH - 41 - 1, K); R(dx + 2, Y + 42, 12, PH - 43, '#8a4b22'); R(dx + 5, Y + 42, 1, PH - 43, '#6b3a1a'); R(dx + 9, Y + 42, 1, PH - 43, '#6b3a1a'); R(dx + 11, Y + 53, 2, 2, '#ffcd75');
+  if (b.icon) icon(b.icon, dx + 1, Y + 31);
+  // 屋根
+  const rows = 30;
+  for (let r = -1; r <= rows; r++) { const ins = Math.round(((rows - 1 - Math.max(0, Math.min(rows - 1, r))) * 7) / (rows - 1)); R(X + ins - 1, Y + r, PW - 2 * ins + 2, 1, K); }
+  for (let r = 0; r < rows; r++) {
+    const ins = Math.round(((rows - 1 - r) * 7) / (rows - 1));
+    const w = PW - 2 * ins;
+    R(X + ins, Y + r, w, 1, r < 3 ? rd : rc);
+    if (r >= 3 && r % 5 === 2) R(X + ins, Y + r, w, 1, rd);
+    if (r >= 3 && r % 5 !== 2) { const off = (Math.floor((r - 3) / 5) % 2) * 4; for (let i = X + ins + off; i < X + ins + w; i += 8) R(i, Y + r, 1, 1, rd); }
+    if (r >= 3 && r % 5 === 3) R(X + ins + 1, Y + r, w - 2, 1, rl);
+  }
+  R(X, Y + rows - 1, PW, 2, rd);
+  // 煙突
+  if (b.chim) { const cx = X + PW - 22; R(cx, Y - 6, 9, 14, K); R(cx + 1, Y - 5, 7, 12, '#a0523a'); R(cx + 1, Y - 1, 7, 1, '#7a3a28'); R(cx + 1, Y + 3, 7, 1, '#7a3a28'); R(cx, Y - 6, 9, 2, '#333c57'); }
+}
+
+const TILES: Record<string, (x: number, y: number) => void> = {
+  '=': path,
+  W: path,
+  T: tree,
+  f: flowers,
+  o: well,
+  b: barrel,
+  s: sign,
+};
+
+export function buildBackground(): HTMLCanvasElement {
+  const bg = makeCanvas(W * T, H * T);
+  g = bg.getContext('2d')!;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) (TILES[map[y][x]] ?? grass)(x, y);
+  BUILDINGS.forEach(building);
+  return bg;
+}

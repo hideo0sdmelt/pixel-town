@@ -1,0 +1,78 @@
+/*
+ * 毎フレームの描画。状態は読むだけで、書き換えない。
+ */
+import { K, T, VH, VW } from '../config';
+import { FOUNTAIN } from '../data/map';
+import { DIRS } from '../logic/dir';
+import { at, ents, hero } from '../logic/entities';
+import { H, W } from '../logic/world';
+import { fill } from './canvas';
+import { spritesOf } from './sprites';
+import { buildBackground } from './tiles';
+
+let ctx: CanvasRenderingContext2D;
+let bg: HTMLCanvasElement;
+/** カメラの位置（地図の左上からのピクセル） */
+let cx = 0, cy = 0;
+
+const R = (x: number, y: number, w: number, h: number, c: string) => fill(ctx, x, y, w, h, c);
+
+export function initRenderer(canvas: HTMLCanvasElement) {
+  ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = false;
+  bg = buildBackground();
+}
+
+/** 角を落とした四角 */
+function chamfer(x: number, y: number, w: number, h: number, c: string) {
+  R(x + 2, y, w - 4, h, c); R(x, y + 2, w, h - 4, c); R(x + 1, y + 1, w - 2, h - 2, c);
+}
+
+/** 噴水（水が動くので毎フレーム描く） */
+function fountain(clock: number) {
+  const X = FOUNTAIN.x * T - cx, Y = FOUNTAIN.y * T - cy;
+  chamfer(X + 1, Y + 2, 30, 29, K); chamfer(X + 2, Y + 3, 28, 27, '#94b0c2'); R(X + 4, Y + 3, 24, 1, '#c2d3df');
+  chamfer(X + 5, Y + 6, 22, 21, '#5f7a92'); chamfer(X + 6, Y + 7, 20, 19, '#41a6f6');
+  // 水面の波紋
+  const ph = (clock * 1.5) % 1, rr = Math.round(3 + ph * 7);
+  R(X + 16 - rr, Y + 17, rr * 2, 1, '#9fe4ff'); R(X + 16 - rr + 2, Y + 21, (rr - 2) * 2, 1, '#73c5f2');
+  // 柱と皿
+  R(X + 13, Y + 10, 6, 10, K); R(X + 14, Y + 11, 4, 9, '#c2d3df'); R(X + 14, Y + 11, 1, 9, '#e6eef4'); R(X + 10, Y + 8, 12, 4, K); R(X + 11, Y + 9, 10, 2, '#c2d3df');
+  // しぶき
+  for (let i = 0; i < 6; i++) {
+    const p = (clock * 1.2 + i / 6) % 1, side = i % 2 ? 1 : -1, dx = Math.round(side * (2 + p * 7)), dy = Math.round(-4 + p * p * 14 - p * 6);
+    R(X + 16 + dx, Y + 8 + dy, 1, 1, '#bfeeff');
+  }
+  R(X + 15, Y + 5 + Math.round(Math.sin(clock * 8)), 2, 3, '#bfeeff');
+}
+
+/** 話しかけられる相手の頭の上に出す吹き出し */
+function talkBubble(clock: number) {
+  const [dx, dy] = DIRS[hero.dir];
+  const n = at(hero.x + dx, hero.y + dy, hero);
+  if (!n || n.moving) return;
+  const x = Math.round(n.px) - cx + 9, y = Math.round(n.py) - cy - 9 + (Math.floor(clock * 2) % 2);
+  R(x, y, 9, 7, K); R(x + 1, y + 1, 7, 5, '#f4f4f4'); R(x + 2, y + 7, 2, 1, K); R(x + 2, y + 3, 1, 1, K); R(x + 4, y + 3, 1, 1, K); R(x + 6, y + 3, 1, 1, K);
+}
+
+export function draw(clock: number, dialogOpen: boolean) {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, VW, VH);
+  cx = Math.round(Math.max(0, Math.min(W * T - VW, hero.px + 8 - VW / 2)));
+  cy = Math.round(Math.max(0, Math.min(H * T - VH, hero.py + 8 - VH / 2)));
+  ctx.drawImage(bg, -cx, -cy);
+  fountain(clock);
+
+  // 手前（下）にいる人ほど後に描く
+  const list = ents.slice().sort((a, b) => a.py - b.py);
+  for (const e of list) {
+    const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
+    ctx.fillStyle = 'rgba(20,40,20,.28)';
+    ctx.fillRect(x + 4, y + 13, 8, 2);
+    ctx.fillRect(x + 3, y + 14, 10, 1);
+    const f = e.moving ? (e.t < 0.5 ? (e.step % 2 ? 1 : 2) : 0) : 0;
+    ctx.drawImage(spritesOf(e)[e.dir][f], x, y - 2);
+  }
+
+  if (!dialogOpen && !hero.moving) talkBubble(clock);
+}
