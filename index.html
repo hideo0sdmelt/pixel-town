@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ドット絵の町</title>
+<meta name="claude:search" content="ドット絵（ピクセルアート）で描いたRPG風の小さな町を歩き回れるブラウザゲーム。主人公を十字キーや矢印キーで動かし、宿屋や道具屋、噴水のある広場で町の人や猫に話しかけたり、看板や井戸を調べたりできる。戦闘はなく、携帯ゲーム機のような枠の中に画面がある。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1e2440;--ink:#f3efe0;--sub:#c3c1d6;--body:#f2c14e;--edge:#b8892a;--dark:#2b2d42;--accent:#e4572e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DotGothic16",system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;align-items:center;gap:14px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:8px 0 0;font-weight:400;letter-spacing:.06em}
+.lead{margin:0;text-align:center;color:var(--sub);max-width:34em}
+.console{width:100%;max-width:720px;background:var(--body);border-radius:22px 22px 64px 22px;padding:18px 18px 24px;box-shadow:0 8px 0 var(--edge),0 24px 40px #0008}
+.screen{position:relative;background:#111;border:6px solid var(--dark);border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#box{position:absolute;left:3%;right:3%;bottom:4%;background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:8px 14px 14px;min-height:30%;font-size:clamp(14px,2.6vw,20px);line-height:1.6}
+#box[hidden]{display:none}
+#name{margin:0;color:var(--body);font-size:.85em}
+#name[hidden]{display:none}
+#txt{margin:0;white-space:pre-wrap}
+#more{position:absolute;right:12px;bottom:4px;animation:blink 1s steps(2) infinite}
+#more[hidden]{display:none}
+@keyframes blink{50%{opacity:0}}
+#hint{position:absolute;top:3%;left:50%;transform:translateX(-50%);background:#14162bd9;border-radius:6px;padding:4px 12px;font-size:clamp(13px,2.2vw,16px);white-space:nowrap;transition:opacity .6s}
+#hint.gone{opacity:0}
+.pad{display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding:0 6px;gap:12px}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
+.dpad button,.dpad i{background:var(--dark);border:0;color:#9a9db8;font-size:18px;touch-action:none;padding:0}
+.dpad i{grid-area:2/2}
+#up{grid-area:1/2;border-radius:8px 8px 0 0}
+#left{grid-area:2/1;border-radius:8px 0 0 8px}
+#right{grid-area:2/3;border-radius:0 8px 8px 0}
+#down{grid-area:3/2;border-radius:0 0 8px 8px}
+.right{display:flex;align-items:center;gap:22px}
+.grill{display:flex;gap:6px;transform:rotate(-30deg)}
+.grill span{width:6px;height:44px;border-radius:3px;background:#0002}
+#act{width:76px;height:76px;border-radius:50%;background:var(--accent);color:#fff;border:0;font:inherit;font-size:24px;box-shadow:0 5px 0 #9c3418;touch-action:none}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.keys{color:var(--sub);font-size:14px;text-align:center;margin:4px 0 0}
+@media(max-width:420px){.grill{display:none}.dpad{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}}
+@media(prefers-reduced-motion:reduce){#more{animation:none}#hint{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>風見の町</h1>
+<p class="lead">ドット絵の小さな町です。歩き回って、町の人に話しかけたり、看板や井戸を調べたりしてみてください。</p>
+<div class="console">
+  <div class="screen">
+    <canvas id="cv" width="256" height="192" aria-label="町の画面"></canvas>
+    <div id="hint">人や物の前で A を押すと話す・調べる</div>
+    <div id="box" hidden><p id="name"></p><p id="txt"></p><span id="more">▼</span></div>
+  </div>
+  <div class="pad">
+    <div class="dpad">
+      <button id="up" aria-label="上">▲</button>
+      <button id="left" aria-label="左">◀</button>
+      <i></i>
+      <button id="right" aria-label="右">▶</button>
+      <button id="down" aria-label="下">▼</button>
+    </div>
+    <div class="right">
+      <div class="grill" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <button id="act" aria-label="話す・調べる">A</button>
+    </div>
+  </div>
+</div>
+<p class="keys">キーボードでは、矢印キーか WASD で歩き、Space・Enter・Z で話す・調べる</p>
+</main>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+ctx.imageSmoothingEnabled=false;
+const T=16,VW=256,VH=192,K='#1a1c2c';
+
+/* ---------- 町の地図 ---------- */
+const MAP=[
+"TTTTTTTTTTTTTTTTTTTTTTTT",
+"T..f.......==.......f..T",
+"T..........==..........T",
+"T..........==..........T",
+"T..........==..........T",
+"T..........==..........T",
+"T.====================.T",
+"T..f.....======.....f..T",
+"T........==WW==........T",
+"T........==WW==........T",
+"T..f.....======.....f..T",
+"T..........==..........T",
+"T..........==..........T",
+"T..........==..........T",
+"T..........==..........T",
+"T.====================.T",
+"T..f.......==.......f..T",
+"TTTTTTTTTTT==TTTTTTTTTTT"];
+const W=MAP[0].length,H=MAP.length;
+const map=MAP.map(r=>r.split(''));
+const put=(c,x,y)=>{map[y][x]=c};
+put('o',5,9);put('s',8,5);put('s',15,5);put('b',22,4);put('b',22,5);put('s',16,14);put('b',7,14);
+put('T',8,12);put('T',15,12);put('f',14,3);put('f',9,3);put('f',3,16);put('f',20,12);
+
+const B=[
+ {x:2,y:2,w:6,h:4,roof:['#c0444f','#7f2836','#e0636b'],door:5,icon:'bed',msg:['宿屋「やすらぎ亭」の扉だ。','……鍵がかかっている。']},
+ {x:16,y:2,w:6,h:4,roof:['#3b5dc9','#29366f','#5a7fe0'],door:18,icon:'pot',msg:['道具屋の扉だ。','「本日休業」の札がかかっている。']},
+ {x:2,y:11,w:5,h:4,roof:['#c4743a','#8a4b22','#dd935a'],door:4,chim:true,msg:['民家の扉だ。','中から夕飯のいいにおいがする。']},
+ {x:17,y:11,w:5,h:4,roof:['#566c86','#333c57','#7590ad'],door:19,icon:'ham',chim:true,msg:['鍛冶屋の扉だ。','中は熱気でむっとしている。']}
+];
+const bmap=map.map(r=>r.map(()=>null));
+B.forEach(b=>{for(let j=0;j<b.h;j++)for(let i=0;i<b.w;i++)bmap[b.y+j][b.x+i]=b});
+
+const SIGNS={'8,5':['宿屋「やすらぎ亭」','素泊まり一泊 10G'],'15,5':['道具屋「つむじ風」','本日、棚卸しのため休業します。'],'16,14':['鍛冶屋','刃物研ぎ・蹄鉄、承ります。']};
+
+/* ---------- 背景（地面・建物・木）を一度だけ描く ---------- */
+const bg=document.createElement('canvas');bg.width=W*T;bg.height=H*T;
+const g=bg.getContext('2d');
+const R=(x,y,w,h,c,c2=g)=>{c2.fillStyle=c;c2.fillRect(x,y,w,h)};
+function rnd(x,y,i){let h=(x*374761393+y*668265263+i*362437)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+const isPath=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&(map[y][x]==='='||map[y][x]==='W');
+
+function grass(x,y){const X=x*T,Y=y*T;R(X,Y,T,T,'#5fb34a');
+ for(let i=0;i<4;i++){const px=X+(rnd(x,y,i)*13|0),py=Y+(rnd(x,y,i+9)*13|0);R(px,py,1,2,'#4a9a3c');R(px+2,py+1,1,1,'#4a9a3c')}
+ if(rnd(x,y,30)<.35)R(X+(rnd(x,y,31)*13|0),Y+(rnd(x,y,32)*13|0),2,1,'#7cc95c')}
+function path(x,y){const X=x*T,Y=y*T;R(X,Y,T,T,'#e3c48c');
+ for(let i=0;i<3;i++)R(X+1+(rnd(x,y,i)*13|0),Y+1+(rnd(x,y,i+5)*13|0),2,1,'#c9a56c');
+ for(let i=0;i<2;i++)R(X+1+(rnd(x,y,i+20)*13|0),Y+1+(rnd(x,y,i+25)*13|0),1,1,'#f2dcae');
+ if(!isPath(x,y-1))R(X,Y,T,1,'#b8955e');if(!isPath(x,y+1))R(X,Y+15,T,1,'#b8955e');
+ if(!isPath(x-1,y))R(X,Y,1,T,'#b8955e');if(!isPath(x+1,y))R(X+15,Y,1,T,'#b8955e')}
+function flowers(x,y){grass(x,y);const cols=['#f4f4f4','#ffcd75','#ef7d57','#e47ab4'];
+ for(let i=0;i<3;i++){const px=x*T+2+(rnd(x,y,i+40)*10|0),py=y*T+2+(rnd(x,y,i+50)*10|0),c=cols[(rnd(x,y,i+60)*4)|0];
+  R(px,py-1,1,1,c);R(px-1,py,1,1,c);R(px+1,py,1,1,c);R(px,py+1,1,1,c);R(px,py,1,1,'#ffe36e');R(px,py+2,1,2,'#3f8f3a')}}
+const TREE=["....kkkkkkkk....","..kkllllgggggk..",".klllggggggggGk.",".kllggggggggGGk.","kllgggggggggGGGk","klgggggggggGGGGk","kgggggggggGGGGGk","kggggggggGGGGGGk",".kgggggGGGGGGGk.",".kGGgGGGGGGGGGk.","..kkGGGGGGGGkk..","....kkkttkkk....","......kttk......","......kttk......",".....kttttk.....",".....kkkkkk....."];
+const TPAL={l:'#7cc95c',g:'#3f9a3f',G:'#2b6e36',t:'#8a5a2b'};
+function tree(x,y){grass(x,y);R(x*T+3,y*T+14,10,2,'#3d8a33');TREE.forEach((r,j)=>{for(let i=0;i<16;i++){const c=r[i];if(c!=='.')R(x*T+i,y*T+j,1,1,c==='k'?K:TPAL[c])}})}
+function well(x,y){grass(x,y);const X=x*T,Y=y*T;
+ R(X+2,Y+7,12,9,K);R(X+3,Y+8,10,7,'#94b0c2');R(X+3,Y+11,10,1,'#6f8aa0');R(X+7,Y+13,1,2,'#6f8aa0');R(X+4,Y+8,8,2,'#1d3a5a');
+ R(X+3,Y+2,2,6,K);R(X+11,Y+2,2,6,K);R(X+3,Y+3,1,5,'#8a5a2b');R(X+11,Y+3,1,5,'#8a5a2b');
+ R(X+1,Y,14,4,K);R(X+2,Y+1,12,2,'#b0503a');R(X+2,Y+1,12,1,'#d06a50');R(X+7,Y+4,2,3,'#5a3a1e')}
+function barrel(x,y){grass(x,y);const X=x*T,Y=y*T;
+ R(X+3,Y+2,10,13,K);R(X+2,Y+4,12,9,K);R(X+4,Y+3,8,11,'#a8642c');R(X+3,Y+5,10,7,'#a8642c');
+ R(X+4,Y+3,8,2,'#c98a4b');R(X+3,Y+6,10,1,'#5d3a1e');R(X+3,Y+11,10,1,'#5d3a1e');R(X+5,Y+7,1,3,'#c98a4b');R(X+4,Y+15,8,1,'#3d8a33')}
+function sign(x,y){grass(x,y);const X=x*T,Y=y*T;
+ R(X+7,Y+9,2,6,K);R(X+7,Y+9,1,6,'#6b4420');R(X+2,Y+2,12,8,K);R(X+3,Y+3,10,6,'#c98a4b');R(X+3,Y+3,10,1,'#e0a866');
+ R(X+5,Y+5,6,1,'#6b4420');R(X+5,Y+7,4,1,'#6b4420');R(X+6,Y+15,4,1,'#3d8a33')}
+
+function icon(type,x,y){R(x,y,14,10,K);R(x+1,y+1,12,8,'#e9d3a4');
+ if(type==='bed'){R(x+3,y+3,3,2,'#f4f4f4');R(x+3,y+5,8,2,'#c0444f');R(x+2,y+3,1,5,'#6b4420');R(x+11,y+5,1,3,'#6b4420')}
+ if(type==='pot'){R(x+6,y+2,2,1,'#6b4420');R(x+6,y+3,2,1,'#94b0c2');R(x+5,y+4,4,4,'#41a6f6');R(x+5,y+4,1,1,'#bfe9ff')}
+ if(type==='ham'){R(x+3,y+2,6,3,'#566c86');R(x+3,y+2,6,1,'#94b0c2');R(x+7,y+5,2,3,'#8a5a2b')}}
+function building(b){const X=b.x*T,Y=b.y*T,PW=b.w*T,PH=b.h*T,[rc,rd,rl]=b.roof;
+ R(X+3,Y+PH-1,PW-4,2,'#3d8a33');
+ // 壁
+ R(X+2,Y+27,PW-4,PH-27,K);R(X+3,Y+28,PW-6,PH-29,'#f1e3c6');
+ R(X+3,Y+28,PW-6,3,'#7a4a2a');R(X+3,Y+28,3,PH-29,'#7a4a2a');R(X+PW-6,Y+28,3,PH-29,'#7a4a2a');
+ R(X+3,Y+PH-5,PW-6,4,'#8f8f9c');for(let i=X+5;i<X+PW-4;i+=6)R(i,Y+PH-5,1,4,'#6e6e7c');
+ const d=b.door-b.x;
+ for(let i=1;i<=b.w-2;i++){if(i===d)continue;const wx=X+i*T+3,wy=Y+37;
+  R(wx,wy,10,11,K);R(wx+1,wy+1,8,9,'#41a6f6');R(wx+1,wy+1,3,3,'#9fe4ff');R(wx+5,wy+1,1,9,'#5d3a1e');R(wx+1,wy+5,8,1,'#5d3a1e');R(wx-1,wy+11,12,2,'#7a4a2a')}
+ const dx=b.door*T;R(dx+1,Y+41,14,PH-41-1,K);R(dx+2,Y+42,12,PH-43,'#8a4b22');R(dx+5,Y+42,1,PH-43,'#6b3a1a');R(dx+9,Y+42,1,PH-43,'#6b3a1a');R(dx+11,Y+53,2,2,'#ffcd75');
+ if(b.icon)icon(b.icon,dx+1,Y+31);
+ // 屋根
+ const rows=30;
+ for(let r=-1;r<=rows;r++){const ins=Math.round((rows-1-Math.max(0,Math.min(rows-1,r)))*7/(rows-1));R(X+ins-1,Y+r,PW-2*ins+2,1,K)}
+ for(let r=0;r<rows;r++){const ins=Math.round((rows-1-r)*7/(rows-1));const w=PW-2*ins;
+  R(X+ins,Y+r,w,1,r<3?rd:rc);
+  if(r>=3&&r%5===2)R(X+ins,Y+r,w,1,rd);
+  if(r>=3&&r%5!==2){const off=(Math.floor((r-3)/5)%2)*4;for(let i=X+ins+off;i<X+ins+w;i+=8)R(i,Y+r,1,1,rd)}
+  if(r>=3&&r%5===3)R(X+ins+1,Y+r,w-2,1,rl)}
+ R(X,Y+rows-1,PW,2,rd);
+ if(b.chim){const cx=X+PW-22;R(cx,Y-6,9,14,K);R(cx+1,Y-5,7,12,'#a0523a');R(cx+1,Y-1,7,1,'#7a3a28');R(cx+1,Y+3,7,1,'#7a3a28');R(cx,Y-6,9,2,'#333c57')}}
+
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=map[y][x];
+ if(c==='='||c==='W')path(x,y);else if(c==='T')tree(x,y);else if(c==='f')flowers(x,y);else if(c==='o')well(x,y);else if(c==='b')barrel(x,y);else if(c==='s')sign(x,y);else grass(x,y)}
+B.forEach(building);
+
+/* ---------- 人の絵 ---------- */
+const HT={
+ down:["................",".....kkkkkk.....","....khhhhhhk....","...khhhhhhhhk...","...khhhhhhhhk...","...khsssssshk...","...ksessssesk...","...kssssssssk...","....kssssssk....","...kccddddcck...","..ksccccccccsk..","..ksccccccccsk..","...kddddddddk..."],
+ up:["................",".....kkkkkk.....","....khhhhhhk....","...khhhhhhhhk...","...khhhhhhhhk...","...khhhhhhhhk...","...khhhhhhhhk...","...kshhhhhhsk...","....kssssssk....","...kcccccccck...","..ksccccccccsk..","..ksccccccccsk..","...kddddddddk..."],
+ side:["................",".....kkkkkk.....","....khhhhhhk....","...khhhhhhhhk...","...khhhhhhhhk...","...khhhhssssk...","...khhhsssesk...","...khhssssssk...","....kssssssk....","....kccccdck....","....kccsscck....","....kccsscck....","....kddddddk...."]};
+const LD=[["....kppkkppk....","....kppkkppk....","....kkkkkkkk...."],["....kppkkppk....","....kkkkkppk....","........kkkk...."],["....kppkkppk....","....kppkkkkk....","....kkkk........"]];
+const LS=[[".....kppppk.....",".....kppppk.....",".....kkkkkk....."],["....kpppkppk....","...kppk.kppk....","...kkk...kkk...."],["....kppkpppk....","....kppk.kppk...","....kkk...kkk..."]];
+function mk(rows,pal,flip){const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');
+ rows.forEach((r,j)=>{for(let i=0;i<16;i++){const ch=r[i];if(!ch||ch==='.')continue;const col=ch==='k'?K:pal[ch];if(col)R(flip?15-i:i,j,1,1,col,x)}});return c}
+function human(pal){const s={};for(const d of['down','up','right','left']){const top=d==='down'?HT.down:d==='up'?HT.up:HT.side;const L=(d==='down'||d==='up')?LD:LS;s[d]=L.map(l=>mk(top.concat(l),pal,d==='left'))}return s}
+function cat(){const s={};const O='#ef9d4a',D='#c4743a',Wt='#f4f4f4',P='#f29bb0';
+ const one=(d,f)=>{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');const r=(a,b,w,h,col)=>R(a,b,w,h,col,x);
+  if(d==='down'||d==='up'){r(4,9,8,6,K);r(5,10,6,4,O);r(4,3,8,7,K);r(5,4,6,5,O);r(4,2,2,2,K);r(10,2,2,2,K);r(12,9,1,1,K);r(12,8,2,1,K);
+   if(d==='down'){r(6,6,1,1,K);r(9,6,1,1,K);r(7,7,2,1,P);r(5,8,6,1,'#f7c08a');r(5,14,2,1,f===1?O:Wt);r(9,14,2,1,f===2?O:Wt)}
+   else{r(6,5,4,1,D);r(5,14,2,1,Wt);r(9,14,2,1,Wt)}}
+  else{r(2,9,10,5,K);r(3,10,8,3,O);r(4,10,5,1,D);r(9,5,6,6,K);r(10,6,4,4,O);r(9,4,1,1,K);r(13,4,1,1,K);r(12,7,1,1,K);r(14,8,1,1,P);
+   r(1,5,1,5,K);r(2,9,1,1,K);
+   const lg=f===0?[3,9]:f===1?[2,10]:[4,8];r(lg[0],14,2,2,K);r(lg[1],14,2,2,K);r(lg[0],14,1,1,Wt);r(lg[1],14,1,1,Wt)}
+  if(d==='left'){const c2=document.createElement('canvas');c2.width=c2.height=16;const y=c2.getContext('2d');y.translate(16,0);y.scale(-1,1);y.drawImage(c,0,0);return c2}
+  return c};
+ for(const d of['down','up','right'])s[d]=[0,1,2].map(f=>one(d,f));
+ s.left=[0,1,2].map(f=>{const c=one('right',f);const c2=document.createElement('canvas');c2.width=c2.height=16;const y=c2.getContext('2d');y.translate(16,0);y.scale(-1,1);y.drawImage(c,0,0);return c2});
+ return s}
+
+const SK='#f5c8a0';
+const P=(h,c,d,p,s=SK)=>({h,s,c,d,p,e:K});
+
+/* ---------- 登場する人たち ---------- */
+const ents=[];
+function ent(o){const e=Object.assign({dir:'down',moving:false,t:0,step:0,li:0,timer:1+Math.random()*2,r:0,spd:3},o);e.px=e.x*T;e.py=e.y*T;e.tx=e.x;e.ty=e.y;e.home={x:e.x,y:e.y};ents.push(e);return e}
+const hero=ent({x:11,y:12,spr:human(P('#6b3d22','#3b5dc9','#29366f','#5d4a3a')),spd:5,hero:true});
+ent({x:6,y:7,name:'宿屋の娘',spr:human(P('#a0522d','#e47ab4','#b04f86','#e47ab4')),lines:[
+ ['いらっしゃいませ！ 宿屋「やすらぎ亭」へようこそ。','……と言いたいんですけど、今日はお掃除の日で、扉を閉めているんです。'],
+ ['広場の向こうの道具屋さん、品ぞろえがいいって評判ですよ。']]});
+ent({x:19,y:7,name:'道具屋の主人',spr:human(P('#3a2a1e','#38b764','#257179','#5d4a3a')),lines:[
+ ['よう、旅の人！ うちは薬草から地図まで、なんでもそろう道具屋だ。','ただ、今日は棚卸しでな。また今度寄ってくれ。'],
+ ['北の森か？ あそこは木が深くてな。誰も奥まで入ったことがないんだ。']]});
+ent({x:6,y:9,dir:'left',name:'おじいさん',spr:human(P('#d8d8e0','#8a6f9e','#5d4a73','#5d4a73')),lines:[
+ ['ここは風見の町。','丘から吹きおろす風で、昔は風車がたくさん回っておったんじゃ。'],
+ ['この井戸の水はな、どんな日照りの夏でも涸れたことがないんじゃよ。']]});
+ent({x:10,y:10,name:'女の子',r:3,spr:human(P('#e0a030','#ef7d57','#b13e53','#ef7d57')),lines:[
+ ['ねえねえ、噴水の水ってすっごく冷たいんだよ！'],
+ ['あたし、町じゅうの人の名前、ぜーんぶ言えるんだ。'],
+ ['ネコさん見なかった？ いつも門のほうでお昼寝してるの。']]});
+ent({x:14,y:13,name:'男の子',r:3,spr:human(P('#2b2b3a','#41a6f6','#29366f','#5d4a3a')),lines:[
+ ['ぼく、大きくなったら冒険者になるんだ！','そのときは、門番さんも通してくれるよね？'],
+ ['木の枝で剣のけいこしてるんだ。えいっ、やあっ！']]});
+ent({x:21,y:15,dir:'left',name:'鍛冶屋',spr:human(P('#1f1f1f','#8f8f9c','#566c86','#3a2a1e','#e0a878')),lines:[
+ ['カン、カン……おう、見ない顔だな。','いま蹄鉄を打ってるところだ。この町の馬は働き者だからな。'],
+ ['刃物の手入れなら任せとけ。今日は炉の火の機嫌もいい。']]});
+ent({x:11,y:17,dir:'up',name:'門番',spr:human(P('#5d4a3a','#b13e53','#5d275d','#333c57')),lines:[
+ ['ここから先は町の外だ。','外の道はまだ整っていない。すまんが、通すわけにはいかん。']]});
+ent({x:12,y:17,dir:'up',name:'門番',spr:human(P('#2b2b3a','#b13e53','#5d275d','#333c57')),lines:[
+ ['異常なし！','……ふあ。いや、居眠りなどしておらんぞ。']]});
+ent({x:9,y:16,name:'ねこ',r:3,spd:2.5,spr:cat(),lines:[['ニャー。'],['（ゴロゴロと、のどを鳴らしている）']]});
+
+/* ---------- 動き ---------- */
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const OPP={up:'down',down:'up',left:'right',right:'left'};
+const solid=(x,y)=>x<0||y<0||x>=W||y>=H||'TWosb'.includes(map[y][x])||!!bmap[y][x];
+const at=(x,y,self)=>ents.find(e=>e!==self&&((e.x===x&&e.y===y)||(e.moving&&e.tx===x&&e.ty===y)));
+const free=(x,y,self)=>!solid(x,y)&&!at(x,y,self);
+function step(e,d){e.dir=d;const[dx,dy]=DIRS[d],nx=e.x+dx,ny=e.y+dy;if(!free(nx,ny,e))return false;e.tx=nx;e.ty=ny;e.moving=true;e.t=0;e.step++;return true}
+function move(e,dt){if(!e.moving)return;e.t+=dt*e.spd;if(e.t>=1){e.x=e.tx;e.y=e.ty;e.moving=false;e.t=0}
+ e.px=(e.x+(e.tx-e.x)*e.t)*T;e.py=(e.y+(e.ty-e.y)*e.t)*T;if(!e.moving){e.px=e.x*T;e.py=e.y*T}}
+function wander(e,dt){if(!e.r||e.moving||e.talking)return;e.timer-=dt;if(e.timer>0)return;e.timer=1.2+Math.random()*2.6;
+ const ds=Object.keys(DIRS),d=ds[Math.random()*4|0];if(Math.random()<.35){e.dir=d;return}
+ const[dx,dy]=DIRS[d];if(Math.abs(e.x+dx-e.home.x)>e.r||Math.abs(e.y+dy-e.home.y)>e.r){e.dir=d;return}step(e,d)}
+
+/* ---------- 入力 ---------- */
+const held=[];let tap=null;
+const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+const press=d=>{const i=held.indexOf(d);if(i>=0)held.splice(i,1);held.push(d);tap=d};
+const release=d=>{const i=held.indexOf(d);if(i>=0)held.splice(i,1)};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const d=KEYS[e.key];
+ if(d){e.preventDefault();press(d);return}
+ if(e.key===' '||e.key==='Enter'||e.key==='z'||e.key==='Z'){e.preventDefault();if(!e.repeat)action()}});
+addEventListener('keyup',e=>{const d=KEYS[e.key];if(d)release(d)});
+addEventListener('blur',()=>held.length=0);
+for(const d of Object.keys(DIRS)){const b=document.getElementById(d);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);press(d)});
+ for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>release(d));
+ b.addEventListener('contextmenu',e=>e.preventDefault())}
+document.getElementById('act').addEventListener('pointerdown',e=>{e.preventDefault();action()});
+
+/* ---------- 会話 ---------- */
+const box=document.getElementById('box'),nameEl=document.getElementById('name'),txt=document.getElementById('txt'),more=document.getElementById('more'),hint=document.getElementById('hint');
+let dlg=null;
+function say(name,pages,npc){dlg={pages:pages.map(p=>Array.from(p)),i:0,n:0,acc:0,npc};nameEl.textContent=name||'';nameEl.hidden=!name;box.hidden=false;txt.textContent='';more.hidden=true}
+function close(){if(dlg?.npc){dlg.npc.talking=false;dlg.npc.timer=1.5+Math.random()*2}dlg=null;box.hidden=true}
+function action(){
+ if(dlg){const p=dlg.pages[dlg.i];if(dlg.n<p.length){dlg.n=p.length;txt.textContent=p.join('');more.hidden=false}
+  else if(dlg.i<dlg.pages.length-1){dlg.i++;dlg.n=0;dlg.acc=0;txt.textContent='';more.hidden=true}else close();return}
+ if(hero.moving)return;
+ const[dx,dy]=DIRS[hero.dir],fx=hero.x+dx,fy=hero.y+dy;
+ const npc=at(fx,fy,hero);
+ if(npc&&!npc.moving){hint.classList.add('gone');npc.dir=OPP[hero.dir];npc.talking=true;const ls=npc.lines[npc.li%npc.lines.length];npc.li++;say(npc.name,ls,npc);return}
+ if(fx<0||fy<0||fx>=W||fy>=H)return;
+ const b=bmap[fy][fx];
+ if(b&&fx===b.door&&fy===b.y+b.h-1){hint.classList.add('gone');say('',b.msg);return}
+ if(b){say('',['建物の壁だ。']);return}
+ const c=map[fy][fx];
+ const m=c==='s'?SIGNS[fx+','+fy]:c==='o'?['井戸をのぞきこむと、深い水面に自分の顔が映った。']:c==='b'?['たるの中は空っぽだ。']:c==='W'?['こんこんと水がわき出ている。','底にコインが何枚か沈んでいる。']:c==='T'?['大きな木だ。葉っぱが風にゆれている。']:null;
+ if(m){hint.classList.add('gone');say('',m)}}
+
+/* ---------- 描画 ---------- */
+let cx=0,cy=0,clock=0;
+function chamfer(x,y,w,h,c){R(x+2,y,w-4,h,c,ctx);R(x,y+2,w,h-4,c,ctx);R(x+1,y+1,w-2,h-2,c,ctx)}
+function fountain(){const X=11*T-cx,Y=8*T-cy;
+ chamfer(X+1,Y+2,30,29,K);chamfer(X+2,Y+3,28,27,'#94b0c2');R(X+4,Y+3,24,1,'#c2d3df',ctx);
+ chamfer(X+5,Y+6,22,21,'#5f7a92');chamfer(X+6,Y+7,20,19,'#41a6f6');
+ const ph=(clock*1.5)%1,rr=Math.round(3+ph*7);R(X+16-rr,Y+17,rr*2,1,'#9fe4ff',ctx);R(X+16-rr+2,Y+21,(rr-2)*2,1,'#73c5f2',ctx);
+ R(X+13,Y+10,6,10,K);R(X+14,Y+11,4,9,'#c2d3df');R(X+14,Y+11,1,9,'#e6eef4',ctx);R(X+10,Y+8,12,4,K);R(X+11,Y+9,10,2,'#c2d3df',ctx);
+ for(let i=0;i<6;i++){const p=(clock*1.2+i/6)%1,side=i%2?1:-1,dx=Math.round(side*(2+p*7)),dy=Math.round(-4+p*p*14-p*6);R(X+16+dx,Y+8+dy,1,1,'#bfeeff',ctx)}
+ R(X+15,Y+5+Math.round(Math.sin(clock*8)),2,3,'#bfeeff',ctx)}
+function draw(){ctx.fillStyle='#000';ctx.fillRect(0,0,VW,VH);
+ cx=Math.round(Math.max(0,Math.min(W*T-VW,hero.px+8-VW/2)));cy=Math.round(Math.max(0,Math.min(H*T-VH,hero.py+8-VH/2)));
+ ctx.drawImage(bg,-cx,-cy);fountain();
+ const list=ents.slice().sort((a,b)=>a.py-b.py);
+ for(const e of list){const x=Math.round(e.px)-cx,y=Math.round(e.py)-cy;
+  ctx.fillStyle='rgba(20,40,20,.28)';ctx.fillRect(x+4,y+13,8,2);ctx.fillRect(x+3,y+14,10,1);
+  const f=e.moving?(e.t<.5?(e.step%2?1:2):0):0;ctx.drawImage(e.spr[e.dir][f],x,y-2)}
+ if(!dlg&&!hero.moving){const[dx,dy]=DIRS[hero.dir],n=at(hero.x+dx,hero.y+dy,hero);
+  if(n&&!n.moving){const x=Math.round(n.px)-cx+9,y=Math.round(n.py)-cy-9+(Math.floor(clock*2)%2);
+   R(x,y,9,7,K,ctx);R(x+1,y+1,7,5,'#f4f4f4',ctx);R(x+2,y+7,2,1,K,ctx);R(x+2,y+3,1,1,K,ctx);R(x+4,y+3,1,1,K,ctx);R(x+6,y+3,1,1,K,ctx)}}}
+
+/* ---------- ループ ---------- */
+let last=0;
+function loop(ts){const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;clock+=dt;
+ if(dlg){const p=dlg.pages[dlg.i];if(dlg.n<p.length){dlg.acc+=dt;const n=Math.min(p.length,Math.floor(dlg.acc/.035));if(n!==dlg.n){dlg.n=n;txt.textContent=p.slice(0,n).join('')}if(dlg.n>=p.length)more.hidden=false}}
+ if(dlg)tap=null;
+ if(!dlg&&!hero.moving&&(held.length||tap)){const d=held.length?held[held.length-1]:tap;tap=null;if(!step(hero,d))hero.dir=d;else hint.classList.add('gone')}
+ for(const e of ents){if(!e.hero)wander(e,dt);move(e,dt)}
+ draw();requestAnimationFrame(loop)}
+
+/* ---------- 開始（作り直しのときは位置を引き継ぐ） ---------- */
+const hot=window.claude?.hot;
+function start(d){d=d||{};
+ if(Number.isInteger(d.x)&&Number.isInteger(d.y)&&free(d.x,d.y,hero)){hero.x=hero.tx=d.x;hero.y=hero.ty=d.y;hero.px=d.x*T;hero.py=d.y*T}
+ if(DIRS[d.dir])hero.dir=d.dir;
+ requestAnimationFrame(loop)}
+try{hot?.snapshot?.(()=>({x:hero.x,y:hero.y,dir:hero.dir}))}catch(e){}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
