@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>猫の描き直し案</title>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#1e2440;color:#f3efe0;font:16px/1.6 "DotGothic16",system-ui,sans-serif}
+  main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-weight:400;margin:0 0 4px}
+  p{margin:0 0 12px;color:#c3c1d6}
+  .colors{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 20px}
+  .colors button{font:inherit;background:#2b2d42;color:#f3efe0;border:2px solid #2b2d42;border-radius:6px;padding:4px 12px;cursor:pointer}
+  .colors button[aria-pressed="true"]{border-color:#f2c14e}
+  section{background:#14162b;border-radius:10px;padding:14px 16px;margin-bottom:18px}
+  h2{font-weight:400;font-size:20px;margin:0}
+  .size{color:#f2c14e;font-size:14px;margin-bottom:8px}
+  .row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+  .cap{font-size:13px;color:#c3c1d6;margin-top:4px}
+  canvas{image-rendering:pixelated;display:block}
+</style>
+</head>
+<body>
+<main>
+  <h1>猫の描き直し案</h1>
+  <p>左から「正面（3 コマ）・後ろ（3 コマ）・右向き（3 コマ）・左向き（3 コマ）」。右側は歩くところと、ゲームの中と同じ縮尺で人と並べたところです。いちばん下は今の猫です。</p>
+  <div class="colors" id="colors"></div>
+  <div id="list"></div>
+</main>
+<script type="module">
+import { DRAFTS } from './catDrafts.ts';
+import { spritesOf } from '../src/render/sprites.ts';
+
+const K = '#1a1c2c';
+const COLORS = {
+  '茶トラ': { o: '#ef9d4a', d: '#c4743a', w: '#f4f4f4', p: '#f29bb0', x: '#8a4b22' },
+  'シャム風': { o: '#efe1d2', d: '#8a6a52', w: '#fbf6ee', p: '#e8a0a8', x: '#6b4f3c' },
+  '黒ねこ': { o: '#3a3550', d: '#25223a', w: '#5c5674', p: '#e8a0a8', x: '#1a1c2c' },
+  '白ねこ': { o: '#f4f4f4', d: '#d8d4dc', w: '#ffffff', p: '#f29bb0', x: '#8f8fa8' },
+};
+let pal = COLORS['茶トラ'];
+
+function mk(rows, flip, black, fixed) {
+  const pal0 = fixed ?? pal;
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d');
+  rows.forEach((r, j) => { for (let i = 0; i < 16; i++) { const ch = r[i]; if (ch === '.') continue; x.fillStyle = ch === 'k' || (black && ch === 'x') ? K : pal0[ch]; x.fillRect(flip ? 15 - i : i, j, 1, 1); } });
+  return c;
+}
+function setOf(d) {
+  const f = ([top, legs], flip) => legs.map((l) => mk(top.concat(l), flip, d.outlineBlack, d.fixedPal));
+  return { down: f(d.down), up: f(d.up), right: f(d.side), left: f(d.side, true) };
+}
+const hero = spritesOf({ look: { kind: 'human', pal: { h: '#6b3d22', s: '#f5c8a0', e: K, c: '#3b5dc9', d: '#29366f', p: '#5d4a3a' } } });
+const current = spritesOf({ look: { kind: 'cat' } });
+
+function canvas(w, h, scale) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.style.width = w * scale + 'px'; c.style.height = h * scale + 'px';
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x];
+}
+function grass(x, w, h) { x.fillStyle = '#5fb34a'; x.fillRect(0, 0, w, h); }
+function shadow(x, px, py) { x.fillStyle = 'rgba(20,40,20,.28)'; x.fillRect(px + 4, py + 13, 8, 2); x.fillRect(px + 3, py + 14, 10, 1); }
+
+const anims = [];
+function block(title, size, s) {
+  const sec = document.createElement('section');
+  sec.innerHTML = `<h2>${title}</h2><div class="size">${size}</div>`;
+  const row = document.createElement('div'); row.className = 'row';
+  // 12 コマ
+  const [all, ax] = canvas(12 * 18, 18, 4); grass(ax, 12 * 18, 18);
+  let i = 0; for (const d of ['down', 'up', 'right', 'left']) for (const f of s[d]) ax.drawImage(f, 1 + 18 * i++, 1);
+  const w1 = document.createElement('div'); w1.append(all); w1.insertAdjacentHTML('beforeend', '<div class="cap">正面・後ろ・右・左（各 3 コマ）</div>');
+  // 歩くところ
+  const [walk, wx] = canvas(4 * 18, 18, 4);
+  anims.push((t) => { grass(wx, 72, 18); const f = [0, 1, 0, 2][Math.floor(t / 180) % 4]; ['down', 'up', 'right', 'left'].forEach((d, k) => { shadow(wx, 1 + 18 * k, 1); wx.drawImage(s[d][f], 1 + 18 * k, -1); }); });
+  const w2 = document.createElement('div'); w2.append(walk); w2.insertAdjacentHTML('beforeend', '<div class="cap">歩くところ</div>');
+  // ゲームの縮尺で人と並べる
+  const [game, gx] = canvas(56, 24, 3); grass(gx, 56, 24);
+  shadow(gx, 4, 6); gx.drawImage(hero.right[0], 4, 4);
+  shadow(gx, 22, 6); gx.drawImage(s.left[0], 22, 4);
+  shadow(gx, 38, 6); gx.drawImage(s.down[0], 38, 4);
+  const w3 = document.createElement('div'); w3.append(game); w3.insertAdjacentHTML('beforeend', '<div class="cap">ゲームの中の大きさ（×3）</div>');
+  row.append(w1, w2, w3); sec.append(row); return sec;
+}
+
+function render() {
+  anims.length = 0;
+  const list = document.getElementById('list'); list.textContent = '';
+  for (const d of DRAFTS) list.append(block(d.label, d.size, setOf(d)));
+  list.append(block('今の猫', '高さ 14〜16 マス（色は変わりません）', current));
+}
+
+const colors = document.getElementById('colors');
+for (const name of Object.keys(COLORS)) {
+  const b = document.createElement('button'); b.textContent = name; b.setAttribute('aria-pressed', String(COLORS[name] === pal));
+  b.onclick = () => { pal = COLORS[name]; colors.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); render(); };
+  colors.append(b);
+}
+render();
+(function tick(t) { for (const a of anims) a(t); requestAnimationFrame(tick); })(0);
+</script>
+</body>
+</html>
