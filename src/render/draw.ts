@@ -2,11 +2,13 @@
  * 毎フレームの描画。状態は読むだけで、書き換えない。
  */
 import { K, T, VH, VW } from '../config';
+import { darkness } from '../logic/clock';
 import { talkTarget } from '../logic/interact';
 import { fadeAlpha } from '../logic/warp';
 import { hero, scene } from '../logic/world';
 import { backgroundOf } from './background';
 import { fill } from './canvas';
+import { drawMinimap } from './minimap';
 import { spritesOf } from './sprites';
 
 let ctx: CanvasRenderingContext2D;
@@ -57,8 +59,19 @@ function talkBubble(clock: number) {
   R(x, y, 9, 7, K); R(x + 1, y + 1, 7, 5, '#f4f4f4'); R(x + 2, y + 7, 2, 1, K); R(x + 2, y + 3, 1, 1, K); R(x + 4, y + 3, 1, 1, K); R(x + 6, y + 3, 1, 1, K);
 }
 
-/** busy：会話やメニューの最中（吹き出しを出さない） */
-export function draw(clock: number, busy: boolean) {
+/** 夜は画面を暗い青にする（屋内は弱めに） */
+function nightTint(outdoor: boolean) {
+  const alpha = darkness() * (outdoor ? 0.5 : 0.12);
+  if (alpha <= 0.002) return;
+  ctx.fillStyle = `rgba(20,24,70,${alpha})`;
+  ctx.fillRect(0, 0, VW, VH);
+}
+
+/**
+ * busy：会話やメニューの最中（吹き出しを出さない）
+ * minimap：ミニマップを出すか
+ */
+export function draw(clock: number, busy: boolean, minimap: boolean) {
   const s = scene();
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, VW, VH);
@@ -68,7 +81,7 @@ export function draw(clock: number, busy: boolean) {
   if (s.def.fountain) fountain(s.def.fountain.x, s.def.fountain.y, clock);
 
   // 手前（下）にいる人ほど後に描く
-  const list = s.ents.slice().sort((a, b) => a.py - b.py);
+  const list = s.ents.filter((e) => e.visible).sort((a, b) => a.py - b.py);
   for (const e of list) {
     const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
     ctx.fillStyle = 'rgba(20,40,20,.28)';
@@ -78,7 +91,9 @@ export function draw(clock: number, busy: boolean) {
     ctx.drawImage(spritesOf(e)[e.dir][f], x, y - 2);
   }
 
+  nightTint(!!s.def.outdoor);
   if (!busy && !hero.moving) talkBubble(clock);
+  if (minimap) drawMinimap(ctx, s, hero, VW);
 
   const a = fadeAlpha();
   if (a > 0) {

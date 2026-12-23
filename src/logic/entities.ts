@@ -3,7 +3,7 @@
  * 「どこへ歩けるか」は world.ts が決める。
  */
 import { DASH, T } from '../config';
-import type { EntityDef, Look } from '../data/types';
+import type { Cond, EntityDef, Look, TimeOfDay } from '../data/types';
 import type { Dir } from './dir';
 
 export interface Entity {
@@ -35,7 +35,11 @@ export interface Entity {
   hero: boolean;
   talking: boolean;
   name: string;
-  lines: string[][];
+  lines: Cond<string[][]>;
+  /** この条件のときだけその場面にいる */
+  present?: TimeOfDay;
+  /** 今その場面にいるか */
+  visible: boolean;
 }
 
 export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
@@ -59,6 +63,7 @@ export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
     talking: false,
     name: o.name ?? '',
     lines: o.lines ?? [],
+    visible: true,
   };
 }
 

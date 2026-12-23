@@ -4,6 +4,7 @@
 import './style.css';
 import { playSong, setBgm, unlockAudio } from './audio/bgm';
 import { START_SCENE } from './data/scenes';
+import { advanceClock, clock, matches, pick, setClock } from './logic/clock';
 import { advanceDialog, dlg, openDialog, updateDialog } from './logic/dialog';
 import { DIRS, type Dir } from './logic/dir';
 import { move, place } from './logic/entities';
@@ -11,7 +12,7 @@ import { examine } from './logic/interact';
 import { closeMenu, menu, menuActivate, menuMove, openMenu } from './logic/menu';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
 import { startWarp, updateWarp, warping } from './logic/warp';
-import { enterScene, free, hero, isSceneId, scene, step, wander, warpAt } from './logic/world';
+import { enterScene, free, hero, isSceneId, scene, step, syncPresence, updatePresence, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
 import { hideHint, renderDialogBox } from './ui/dialogBox';
 import { clearTap, dashing, initInput, nextDir } from './ui/input';
@@ -40,7 +41,8 @@ function action() {
   const w = warpAt(...front());
   if (w) {
     hideHint();
-    startWarp(w);
+    if (matches(w.open)) startWarp(w);
+    else openDialog('', pick(w.closed) ?? ['閉まっている。']);
     return;
   }
   const r = examine(hero);
@@ -70,17 +72,21 @@ onSettingsChange(applySettings);
 applySettings();
 
 let last = 0;
-let clock = 0;
+/** 起動してからの秒数（噴水や点滅などの動きに使う。ゲーム内の時計とは別） */
+let time = 0;
 
 function loop(ts: number) {
   const dt = Math.min(0.05, (ts - (last || ts)) / 1000);
   last = ts;
-  clock += dt;
+  time += dt;
 
   updateDialog(dt);
   if (updateWarp(dt)) playSong(scene().def.music);
 
   const busy = !!dlg || !!menu || warping();
+  // 会話・メニュー・場面の切り替えの間は時計を止める
+  if (!busy) advanceClock(dt);
+  updatePresence();
   if (busy) {
     clearTap();
   } else if (!hero.moving) {
@@ -91,7 +97,7 @@ function loop(ts: number) {
       } else {
         hero.dir = d;
         const w = warpAt(...front());
-        if (w) startWarp(w);
+        if (w && matches(w.open)) startWarp(w);
       }
     }
   }
@@ -105,7 +111,7 @@ function loop(ts: number) {
     }
   }
 
-  draw(clock, busy);
+  draw(time, busy, settings.minimap && !menu);
   renderDialogBox(dlg);
   renderMenu(menu, settings);
   requestAnimationFrame(loop);
@@ -114,12 +120,15 @@ function loop(ts: number) {
 /* ---------- 開始（作り直しのときは場面と位置を引き継ぐ） ---------- */
 interface Snapshot {
   scene?: unknown;
+  minutes?: number;
   x?: number;
   y?: number;
   dir?: Dir;
 }
 
 function start(d: Snapshot = {}) {
+  if (Number.isFinite(d.minutes)) setClock(d.minutes! / 60);
+  syncPresence();
   const id = isSceneId(d.scene) ? d.scene : START_SCENE;
   const { x, y } = hero;
   enterScene(id, x, y, hero.dir);
@@ -131,11 +140,11 @@ function start(d: Snapshot = {}) {
 }
 
 // 開発中だけ、コンソールから状態をのぞけるようにする（npm run build では消える）
-if (import.meta.env.DEV) Object.assign(window, { __game: { hero, scene } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { hero, scene, clock, setClock } });
 
 const hot = window.claude?.hot;
 try {
-  hot?.snapshot?.(() => ({ scene: scene().def.id, x: hero.x, y: hero.y, dir: hero.dir }));
+  hot?.snapshot?.(() => ({ scene: scene().def.id, x: hero.x, y: hero.y, dir: hero.dir, minutes: clock.minutes }));
 } catch {
   // 公開先にこの仕組みがなくても動くようにする
 }

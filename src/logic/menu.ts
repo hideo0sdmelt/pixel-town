@@ -4,8 +4,8 @@
 import type { Dir } from './dir';
 import { settings, updateSettings } from './settings';
 
-export type MenuItem = 'bgm' | 'volume' | 'close';
-export const MENU_ITEMS: MenuItem[] = ['bgm', 'volume', 'close'];
+export type MenuItem = 'bgm' | 'volume' | 'minimap' | 'close';
+export const MENU_ITEMS: MenuItem[] = ['bgm', 'volume', 'minimap', 'close'];
 
 export interface Menu {
   cursor: number;
@@ -35,6 +35,7 @@ export function menuActivate() {
   if (!menu) return;
   const item = MENU_ITEMS[menu.cursor];
   if (item === 'bgm') updateSettings({ bgm: !settings.bgm });
+  else if (item === 'minimap') updateSettings({ minimap: !settings.minimap });
   else if (item === 'close') closeMenu();
 }
 
@@ -47,5 +48,6 @@ export function menuSelect(i: number) {
 
 export function changeValue(item: MenuItem, delta: number) {
   if (item === 'bgm') updateSettings({ bgm: !settings.bgm });
+  else if (item === 'minimap') updateSettings({ minimap: !settings.minimap });
   else if (item === 'volume') updateSettings({ volume: settings.volume + delta });
 }

@@ -1,16 +1,18 @@
 /*
- * 設定（BGM のオン・オフと音量）。ブラウザに保存し、次に開いたときも引き継ぐ。
+ * 設定（BGM のオン・オフと音量、ミニマップ）。ブラウザに保存し、次に開いたときも引き継ぐ。
  */
 
 export interface Settings {
   bgm: boolean;
   /** 0〜10 */
   volume: number;
+  /** ミニマップを出すか */
+  minimap: boolean;
 }
 
 export const VOLUME_MAX = 10;
 const KEY = 'pixel-town:settings';
-const DEFAULTS: Settings = { bgm: true, volume: 5 };
+const DEFAULTS: Settings = { bgm: true, volume: 5, minimap: true };
 
 function load(): Settings {
   try {
@@ -18,6 +20,7 @@ function load(): Settings {
     return {
       bgm: typeof raw.bgm === 'boolean' ? raw.bgm : DEFAULTS.bgm,
       volume: Number.isInteger(raw.volume) ? clampVolume(raw.volume!) : DEFAULTS.volume,
+      minimap: typeof raw.minimap === 'boolean' ? raw.minimap : DEFAULTS.minimap,
     };
   } catch {
     return { ...DEFAULTS };

@@ -3,6 +3,7 @@
  */
 import { HERO, SCENES, START_SCENE } from '../data/scenes';
 import type { Building, SceneDef, SceneId, Warp } from '../data/types';
+import { matches } from './clock';
 import { DIRS, DIR_LIST, type Dir } from './dir';
 import { makeEntity, place, type Entity } from './entities';
 
@@ -53,7 +54,31 @@ export const solid = (x: number, y: number) =>
 
 /** (x, y) にいる、または向かっている自分以外の誰か */
 export const at = (x: number, y: number, self?: Entity) =>
-  current.ents.find((e) => e !== self && ((e.x === x && e.y === y) || (e.moving && e.tx === x && e.ty === y)));
+  current.ents.find((e) => e !== self && e.visible && ((e.x === x && e.y === y) || (e.moving && e.tx === x && e.ty === y)));
+
+/**
+ * 時刻に合わせて、町の人を出したり帰したりする。
+ * 帰った人は次に出てくるとき家（最初の場所）から。家に誰かいれば、空くまで待つ
+ */
+export function updatePresence() {
+  for (const e of current.ents) {
+    if (e.hero) continue;
+    const should = matches(e.present);
+    if (should && !e.visible && !at(e.home.x, e.home.y, e)) {
+      place(e, e.home.x, e.home.y, e.dir);
+      e.visible = true;
+    } else if (!should && e.visible && !e.talking && !e.moving) {
+      e.visible = false;
+    }
+  }
+}
+
+/** 場面を作ったときや時刻を読み込み直したときに、町の人の有無をすぐ合わせる */
+export function syncPresence() {
+  for (const s of Object.values(scenes)) {
+    for (const e of s.ents) if (!e.hero) e.visible = matches(e.present);
+  }
+}
 
 export const free = (x: number, y: number, self?: Entity) => !solid(x, y) && !at(x, y, self);
 
@@ -77,7 +102,7 @@ export function step(e: Entity, d: Dir): boolean {
 
 /** 町の人が家のまわりをうろうろする */
 export function wander(e: Entity, dt: number) {
-  if (!e.r || e.moving || e.talking) return;
+  if (!e.r || e.moving || e.talking || !e.visible) return;
   e.timer -= dt;
   if (e.timer > 0) return;
   e.timer = 1.2 + Math.random() * 2.6;

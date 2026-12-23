@@ -3,6 +3,15 @@
  */
 import type { Dir } from '../logic/dir';
 
+/** 朝（明るい時間）か夜か */
+export type TimeOfDay = 'day' | 'night';
+
+/**
+ * 朝と夜で変わる値。そのまま書けば常に同じ値。
+ * 配列で書くと、上から順に when が今に当てはまる最初のものを使う（when を書かなければ常に当てはまる）
+ */
+export type Cond<T> = T | { when?: TimeOfDay; then: T }[];
+
 /** 人の絵の色（h 髪・s 肌・e 目・c 服・d 服の影・p ズボン） */
 export interface Palette {
   h: string;
@@ -26,7 +35,9 @@ export interface EntityDef {
   spd?: number;
   look: Look;
   /** 話しかけるたびに順に返すセリフ。1 つの要素が 1 回の会話（ページの配列） */
-  lines?: string[][];
+  lines?: Cond<string[][]>;
+  /** このときだけ町にいる（書かなければ常にいる） */
+  present?: TimeOfDay;
 }
 
 export interface Building {
@@ -43,7 +54,7 @@ export interface Building {
   /** 煙突があるか */
   chim?: boolean;
   /** 扉を調べたときのメッセージ（中に入れる建物にはない） */
-  msg?: string[];
+  msg?: Cond<string[]>;
 }
 
 export type SceneId = 'town' | 'inn';
@@ -58,6 +69,10 @@ export interface Warp {
   tx: number;
   ty: number;
   dir: Dir;
+  /** このときだけ入れる（書かなければ常に入れる） */
+  open?: TimeOfDay;
+  /** 入れないときに調べたときのメッセージ */
+  closed?: Cond<string[]>;
 }
 
 export interface SceneDef {
@@ -73,12 +88,14 @@ export interface SceneDef {
   /** その向こうにいる人に話しかけられる記号（カウンターなど） */
   talkOver?: string;
   /** 看板の文字（"x,y" ごと） */
-  signs?: Record<string, string[]>;
+  signs?: Record<string, Cond<string[]>>;
   /** 地図の記号ごとの、調べたときのメッセージ */
-  examine: Record<string, string[]>;
+  examine: Record<string, Cond<string[]>>;
   npcs: EntityDef[];
   warps: Warp[];
   music: SongId;
+  /** 屋外なら、夜は画面が暗くなる */
+  outdoor?: boolean;
   /** 噴水の左上のマス */
   fountain?: { x: number; y: number };
 }
