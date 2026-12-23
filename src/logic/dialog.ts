@@ -2,6 +2,7 @@
  * 会話の状態（ページ送り・文字送り）。表示は ui/dialogBox.ts が受け持つ。
  */
 import type { Entity } from './entities';
+import { settings, type TextSpeed } from './settings';
 
 export interface Dialog {
   name: string;
@@ -16,8 +17,8 @@ export interface Dialog {
   npc: Entity | null;
 }
 
-/** 1 文字を出す間隔（秒） */
-const CHAR_TIME = 0.035;
+/** 速さごとの、1 文字を出す間隔（秒）。0 なら一度に全部出す */
+const CHAR_TIME: Record<TextSpeed, number> = { slow: 0.07, normal: 0.035, fast: 0.015, instant: 0 };
 
 export let dlg: Dialog | null = null;
 
@@ -52,7 +53,8 @@ export function updateDialog(dt: number) {
   if (!dlg) return;
   const p = dlg.pages[dlg.i];
   if (dlg.n < p.length) {
+    const t = CHAR_TIME[settings.textSpeed];
     dlg.acc += dt;
-    dlg.n = Math.min(p.length, Math.floor(dlg.acc / CHAR_TIME));
+    dlg.n = t > 0 ? Math.min(p.length, Math.floor(dlg.acc / t)) : p.length;
   }
 }

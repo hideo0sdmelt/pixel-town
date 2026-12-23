@@ -2,10 +2,10 @@
  * メニューの状態（どの項目を選んでいるか）。表示は ui/menuView.ts が受け持つ。
  */
 import type { Dir } from './dir';
-import { settings, updateSettings } from './settings';
+import { settings, TEXT_SPEEDS, updateSettings } from './settings';
 
-export type MenuItem = 'bgm' | 'volume' | 'minimap' | 'close';
-export const MENU_ITEMS: MenuItem[] = ['bgm', 'volume', 'minimap', 'close'];
+export type MenuItem = 'text' | 'bgm' | 'volume' | 'minimap' | 'close';
+export const MENU_ITEMS: MenuItem[] = ['text', 'bgm', 'volume', 'minimap', 'close'];
 
 export interface Menu {
   cursor: number;
@@ -36,6 +36,7 @@ export function menuActivate() {
   const item = MENU_ITEMS[menu.cursor];
   if (item === 'bgm') updateSettings({ bgm: !settings.bgm });
   else if (item === 'minimap') updateSettings({ minimap: !settings.minimap });
+  else if (item === 'text') changeTextSpeed(1, true);
   else if (item === 'close') closeMenu();
 }
 
@@ -50,4 +51,12 @@ export function changeValue(item: MenuItem, delta: number) {
   if (item === 'bgm') updateSettings({ bgm: !settings.bgm });
   else if (item === 'minimap') updateSettings({ minimap: !settings.minimap });
   else if (item === 'volume') updateSettings({ volume: settings.volume + delta });
+  else if (item === 'text') changeTextSpeed(delta, false);
+}
+
+/** メッセージの速さを 1 段変える。wrap なら最後の次は最初に戻る（A ボタンで順に回すとき） */
+function changeTextSpeed(delta: number, wrap: boolean) {
+  const n = TEXT_SPEEDS.length;
+  const i = TEXT_SPEEDS.indexOf(settings.textSpeed) + delta;
+  updateSettings({ textSpeed: TEXT_SPEEDS[wrap ? (i + n) % n : Math.max(0, Math.min(n - 1, i))] });
 }
