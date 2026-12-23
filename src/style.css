@@ -17,6 +17,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 @keyframes blink{50%{opacity:0}}
 #hint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#14162bd9;border-radius:6px;padding:4px 12px;font-size:clamp(13px,2.2vw,16px);white-space:nowrap;transition:opacity .6s}
 #hint.gone{opacity:0}
+.screen:has(#titlePanel:not([hidden])) #hint{visibility:hidden}
 .pad{display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding:0 6px;gap:12px}
 .dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px)}
 .dpad button,.dpad i{background:var(--dark);border:0;color:#9a9db8;font-size:18px;touch-action:none;padding:0}
@@ -36,14 +37,25 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 #menuPanel{position:absolute;top:5%;right:4%;width:min(64%,320px);background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:6px 10px 10px;font-size:clamp(14px,2.6vw,20px);line-height:1.6}
 #menuPanel[hidden]{display:none}
 #menuPanel h2{margin:0 0 2px;font-size:.85em;font-weight:400;color:var(--body)}
-#menuPanel ul{list-style:none;margin:0;padding:0}
-#menuPanel li{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 4px 2px 20px;border-radius:4px;cursor:pointer}
-#menuPanel li.sel{background:#ffffff14}
-#menuPanel li.sel::before{content:"▶";position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:.65em}
+/* 選べる項目の並び（メニュー・選択肢・タイトル） */
+.pick{list-style:none;margin:0;padding:0}
+.pick li{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 4px 2px 20px;border-radius:4px;cursor:pointer}
+.pick li.sel{background:#ffffff14}
+.pick li.sel::before{content:"▶";position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:.65em}
+.pick li.off{color:#ffffff55;cursor:default}
 .vol{display:flex;align-items:center;gap:4px}
 .vol button{background:none;border:0;color:var(--ink);font:inherit;font-size:.8em;padding:0 4px;touch-action:none}
 .bar{display:block;width:clamp(56px,14vw,96px);height:.6em;border:2px solid var(--ink);border-radius:2px;overflow:hidden}
-#mVolFill{display:block;height:100%;background:var(--body)}
+.bar .fill{display:block;height:100%;background:var(--body)}
+#menuNote{margin:6px 0 0;padding-top:6px;border-top:1px solid #ffffff33;font-size:.8em;color:var(--sub)}
+#menuNote[hidden]{display:none}
+#choices{position:absolute;right:4%;bottom:calc(4% + 30% + 8px);min-width:7em;background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:clamp(14px,2.6vw,20px);line-height:1.6}
+#choices[hidden]{display:none}
+#titlePanel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(#14162be6,#14162bb3 60%,#14162be6);font-size:clamp(15px,2.8vw,22px)}
+#titlePanel[hidden]{display:none}
+#titlePanel h2{margin:0;font-size:clamp(34px,8vw,60px);font-weight:400;letter-spacing:.12em;color:var(--body);text-shadow:0 4px 0 #7a4a2a}
+#titlePanel .sub{margin:0 0 18px;font-size:.7em;letter-spacing:.4em;color:var(--sub)}
+#titleList{min-width:9em}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:active{transform:translateY(2px)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}

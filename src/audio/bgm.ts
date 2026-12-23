@@ -1,5 +1,6 @@
 /*
  * BGM を Web Audio で鳴らす。楽譜は data/music.ts にある。
+ * 効果音（audio/sfx.ts）も、ここで作る音の出口（sfxOut）を使う。
  * ブラウザは操作があるまで音を出せないので、最初のキーやタップで unlockAudio() を呼ぶ。
  */
 import { SONGS, type Channel, type Song } from '../data/music';
@@ -35,6 +36,9 @@ interface Playing {
 
 let ac: AudioContext | null = null;
 let master: GainNode;
+/** 効果音の出口（オフのときは 0） */
+let seBus: GainNode;
+let seOn = true;
 let noise: AudioBuffer;
 /** 矩形波の幅（duty）ごとの波形 */
 const pulses = new Map<number, PeriodicWave>();
@@ -87,7 +91,7 @@ function prepare(id: SongId, song: Song, out: GainNode, start: number): Playing 
 }
 
 /** 幅 duty（0〜1）の矩形波。0.5 がふつうの矩形波で、細いほど硬く明るい音になる */
-function pulseWave(duty: number): PeriodicWave {
+export function pulseWave(duty: number): PeriodicWave {
   let w = pulses.get(duty);
   if (!w) {
     const n = 64;
@@ -226,6 +230,9 @@ export function unlockAudio() {
     master = ac.createGain();
     master.gain.value = volume;
     master.connect(ac.destination);
+    seBus = ac.createGain();
+    seBus.gain.value = seOn ? 1 : 0;
+    seBus.connect(master);
     noise = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -245,10 +252,20 @@ export function playSong(id: SongId) {
   sync();
 }
 
-/** volume は 0〜1 */
-export function setBgm(on: boolean, vol: number) {
-  enabled = on;
+/** BGM と効果音のオン・オフと、音量（0〜1） */
+export function setAudio(bgm: boolean, se: boolean, vol: number) {
+  enabled = bgm;
+  seOn = se;
   volume = vol * vol; // 耳で聞いた大きさが目盛りに比例するように
-  if (ac) master.gain.setTargetAtTime(volume, ac.currentTime, 0.05);
+  if (ac) {
+    master.gain.setTargetAtTime(volume, ac.currentTime, 0.05);
+    seBus.gain.setTargetAtTime(se ? 1 : 0, ac.currentTime, 0.02);
+  }
   sync();
+}
+
+/** 効果音を鳴らす先。音が出せない・効果音がオフなら null */
+export function sfxOut(): { ac: AudioContext; out: GainNode; noise: AudioBuffer } | null {
+  if (!ac || !seOn || ac.state !== 'running') return null;
+  return { ac, out: seBus, noise };
 }

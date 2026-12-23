@@ -5,6 +5,7 @@ import { HERO, SCENES, START_SCENE } from '../data/scenes';
 import type { Building, SceneDef, SceneId, Warp } from '../data/types';
 import { DIRS, DIR_LIST, type Dir } from './dir';
 import { makeEntity, place, type Entity } from './entities';
+import { hasFlag } from './progress';
 
 export interface Scene {
   def: SceneDef;
@@ -27,7 +28,12 @@ function buildScene(def: SceneDef): Scene {
   for (const b of def.buildings ?? []) {
     for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) bmap[b.y + j][b.x + i] = b;
   }
-  return { def, W: map[0].length, H: map.length, map, bmap, ents: [hero, ...def.npcs.map((n) => makeEntity(n))] };
+  const npcs = def.npcs.map((n, i) => {
+    const e = makeEntity(n);
+    e.id = `${def.id}:${i}`;
+    return e;
+  });
+  return { def, W: map[0].length, H: map.length, map, bmap, ents: [hero, ...npcs] };
 }
 
 const scenes = Object.fromEntries(Object.values(SCENES).map((d) => [d.id, buildScene(d)])) as Record<SceneId, Scene>;
@@ -47,9 +53,13 @@ export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
 
 export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < current.W && y < current.H;
 
-/** 地形や建物で通れないマスか */
+/** まだ拾われていない、落ちている物 */
+export const pickupAt = (x: number, y: number) =>
+  current.def.pickups?.find((p) => p.x === x && p.y === y && !hasFlag(p.flag));
+
+/** 地形や建物、落ちている物で通れないマスか */
 export const solid = (x: number, y: number) =>
-  !inside(x, y) || current.def.solid.includes(current.map[y][x]) || !!current.bmap[y][x];
+  !inside(x, y) || current.def.solid.includes(current.map[y][x]) || !!current.bmap[y][x] || !!pickupAt(x, y);
 
 /** (x, y) にいる、または向かっている自分以外の誰か */
 export const at = (x: number, y: number, self?: Entity) =>

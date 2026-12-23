@@ -18,21 +18,16 @@
     <canvas id="cv" width="256" height="192" aria-label="町の画面"></canvas>
     <div id="hint">人や物の前で A を押すと話す・調べる</div>
     <div id="box" hidden><p id="name"></p><p id="txt"></p><span id="more">▼</span></div>
+    <ul id="choices" class="pick" aria-label="選択肢" hidden></ul>
     <div id="menuPanel" role="dialog" aria-label="メニュー" hidden>
-      <h2>メニュー</h2>
-      <ul>
-        <li data-item="text"><span>メッセージ</span><span id="mText">ふつう</span></li>
-        <li data-item="bgm"><span>BGM</span><span id="mBgm">オン</span></li>
-        <li data-item="volume"><span>音量</span>
-          <span class="vol">
-            <button id="mVolDown" aria-label="音量を下げる">◀</button>
-            <span id="mVolBar" class="bar" role="meter" aria-label="音量" aria-valuemin="0" aria-valuemax="10"><span id="mVolFill"></span></span>
-            <button id="mVolUp" aria-label="音量を上げる">▶</button>
-          </span>
-        </li>
-        <li data-item="minimap"><span>ミニマップ</span><span id="mMap">オン</span></li>
-        <li data-item="close"><span>とじる</span></li>
-      </ul>
+      <h2 id="menuTitle">メニュー</h2>
+      <ul id="menuList" class="pick"></ul>
+      <p id="menuNote" hidden></p>
+    </div>
+    <div id="titlePanel" hidden>
+      <h2>風見の町</h2>
+      <p class="sub">KAZAMI TOWN</p>
+      <ul id="titleList" class="pick"></ul>
     </div>
   </div>
   <div class="pad">

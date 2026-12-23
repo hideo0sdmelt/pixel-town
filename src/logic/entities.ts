@@ -3,10 +3,12 @@
  * 「どこへ歩けるか」は world.ts が決める。
  */
 import { DASH, T } from '../config';
-import type { EntityDef, Look } from '../data/types';
+import type { EntityDef, Look, NpcEvent } from '../data/types';
 import type { Dir } from './dir';
 
 export interface Entity {
+  /** 場面の中で人を区別する名前（"town:3" など。主人公は空） */
+  id: string;
   /** 今いるマス */
   x: number;
   y: number;
@@ -36,6 +38,7 @@ export interface Entity {
   talking: boolean;
   name: string;
   lines: string[][];
+  events: NpcEvent[];
 }
 
 export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
@@ -59,6 +62,8 @@ export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
     talking: false,
     name: o.name ?? '',
     lines: o.lines ?? [],
+    events: o.events ?? [],
+    id: '',
   };
 }
 

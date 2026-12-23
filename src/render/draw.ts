@@ -2,7 +2,9 @@
  * 毎フレームの描画。状態は読むだけで、書き換えない。
  */
 import { K, T, VH, VW } from '../config';
+import { ITEMS } from '../data/items';
 import { talkTarget } from '../logic/interact';
+import { hasFlag, talkedFlag } from '../logic/progress';
 import { fadeAlpha } from '../logic/warp';
 import { hero, scene } from '../logic/world';
 import { backgroundOf } from './background';
@@ -51,11 +53,28 @@ function fountain(fx: number, fy: number, clock: number) {
 }
 
 /** 話しかけられる相手の頭の上に出す吹き出し */
+/** 話しかけられる相手の吹き出し。まだ話していない人は黄色に「！」、話したことのある人は白に「…」 */
 function talkBubble(clock: number) {
   const n = talkTarget(hero);
   if (!n) return;
   const x = Math.round(n.px) - cx + 9, y = Math.round(n.py) - cy - 9 + (Math.floor(clock * 2) % 2);
-  R(x, y, 9, 7, K); R(x + 1, y + 1, 7, 5, '#f4f4f4'); R(x + 2, y + 7, 2, 1, K); R(x + 2, y + 3, 1, 1, K); R(x + 4, y + 3, 1, 1, K); R(x + 6, y + 3, 1, 1, K);
+  const talked = hasFlag(talkedFlag(n.id));
+  R(x, y, 9, 7, K); R(x + 1, y + 1, 7, 5, talked ? '#f4f4f4' : '#ffe36e'); R(x + 2, y + 7, 2, 1, K);
+  if (talked) { R(x + 2, y + 3, 1, 1, K); R(x + 4, y + 3, 1, 1, K); R(x + 6, y + 3, 1, 1, K); }
+  else { R(x + 4, y + 1, 1, 3, K); R(x + 4, y + 5, 1, 1, K); }
+}
+
+/** 地面に落ちている物（金の縁に色つきの石。ときどき光る） */
+function pickups(clock: number) {
+  for (const p of scene().def.pickups ?? []) {
+    if (hasFlag(p.flag)) continue;
+    const x = p.x * T - cx + 5, y = p.y * T - cy + 6;
+    R(x + 1, y, 4, 6, K); R(x, y + 1, 6, 4, K);
+    R(x + 1, y + 1, 4, 4, '#ffcd75'); R(x + 2, y + 2, 2, 2, ITEMS[p.item].color);
+    R(x + 2, y + 2, 1, 1, '#f4f4f4');
+    // 2 秒に 1 回、少しだけきらっとする
+    if (clock % 2 < 0.25) { R(x + 6, y - 3, 1, 3, '#f4f4f4'); R(x + 5, y - 2, 3, 1, '#f4f4f4'); }
+  }
 }
 
 /**
@@ -70,6 +89,8 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
   cy = camera(s.H * T, VH, hero.py);
   ctx.drawImage(backgroundOf(s), -cx, -cy);
   if (s.def.fountain) fountain(s.def.fountain.x, s.def.fountain.y, clock);
+
+  pickups(clock);
 
   // 手前（下）にいる人ほど後に描く
   const list = s.ents.slice().sort((a, b) => a.py - b.py);

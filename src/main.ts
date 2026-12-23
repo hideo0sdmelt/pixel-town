@@ -2,20 +2,26 @@
  * 起動とゲームループ。各層をつなぐだけで、中身はそれぞれのファイルにある。
  */
 import './style.css';
-import { playSong, setBgm, unlockAudio } from './audio/bgm';
+import { playSong, setAudio, unlockAudio } from './audio/bgm';
+import { playSfx } from './audio/sfx';
 import { START_SCENE } from './data/scenes';
-import { advanceDialog, dlg, openDialog, updateDialog } from './logic/dialog';
+import type { Warp } from './data/types';
+import { advanceDialog, choosing, dlg, moveChoice, openDialog, updateDialog } from './logic/dialog';
 import { DIRS, type Dir } from './logic/dir';
 import { move, place } from './logic/entities';
 import { examine } from './logic/interact';
-import { closeMenu, menu, menuActivate, menuMove, openMenu } from './logic/menu';
+import { menu, menuActivate, menuBack, menuMove, openMenu } from './logic/menu';
+import { progress } from './logic/progress';
+import { onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
+import { openTitle, title, titleActivate, titleMove } from './logic/title';
 import { startWarp, updateWarp, warping } from './logic/warp';
 import { enterScene, free, hero, isSceneId, scene, step, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
-import { hideHint, renderDialogBox } from './ui/dialogBox';
+import { hideHint, initChoices, renderDialogBox } from './ui/dialogBox';
 import { clearTap, dashing, initInput, nextDir } from './ui/input';
 import { initMenuView, renderMenu } from './ui/menuView';
+import { initTitleView, renderTitle } from './ui/titleView';
 
 initRenderer(document.getElementById('cv') as HTMLCanvasElement);
 
@@ -25,53 +31,104 @@ function front(): [number, number] {
   return [hero.x + dx, hero.y + dy];
 }
 
-/** A ボタン：メニューや会話の中ならそれを進め、そうでなければ目の前を調べる */
+function enterWarp(w: Warp) {
+  playSfx('door');
+  startWarp(w);
+}
+
+/** タイトルで選んだあと：場面の曲に切り替える */
+function afterTitle() {
+  playSfx('ok');
+  playSong(scene().def.music);
+}
+
+/** A ボタン：タイトル・メニュー・会話の中ならそれを進め、そうでなければ目の前を調べる */
 function action() {
   if (warping()) return;
+  if (title) {
+    titleActivate();
+    afterTitle();
+    return;
+  }
   if (menu) {
-    menuActivate();
+    const s = menuActivate();
+    if (s) playSfx(s);
     return;
   }
   if (dlg) {
+    if (choosing()) playSfx('ok');
     advanceDialog();
     return;
   }
-  if (hero.moving) return;
+  if (scriptRunning() || hero.moving) return;
   const w = warpAt(...front());
   if (w) {
     hideHint();
-    startWarp(w);
+    enterWarp(w);
     return;
   }
   const r = examine(hero);
   if (!r) return;
   hideHint();
-  openDialog(r.name, r.pages, r.npc);
+  if (r.script) runScript(r.script, r.npc, r.name);
+  else openDialog(r.name, r.pages, r.npc);
 }
 
+/** X・Esc・MENU ボタン：メニューを開く。開いていれば一つ戻る */
 function toggleMenu() {
-  if (warping() || dlg) return;
-  if (menu) closeMenu();
-  else openMenu();
+  if (title || warping() || dlg || scriptRunning()) return;
+  if (menu) {
+    menuBack();
+    playSfx('cancel');
+  } else {
+    openMenu();
+    playSfx('ok');
+  }
 }
 
-initInput({
-  onAction: action,
-  onMenu: toggleMenu,
-  onDirPress: (d) => {
-    if (menu) menuMove(d);
-  },
-  onGesture: unlockAudio,
-});
-initMenuView();
+function onDirPress(d: Dir) {
+  const delta = d === 'up' ? -1 : d === 'down' ? 1 : 0;
+  if (title) {
+    if (delta && titleMove(delta)) playSfx('cursor');
+  } else if (menu) {
+    if (menuMove(d)) playSfx('cursor');
+  } else if (dlg && delta) {
+    if (moveChoice(delta)) playSfx('cursor');
+  }
+}
 
-const applySettings = () => setBgm(settings.bgm, settings.volume / VOLUME_MAX);
+initInput({ onAction: action, onMenu: toggleMenu, onDirPress, onGesture: unlockAudio });
+initMenuView(playSfx);
+initTitleView(afterTitle);
+initChoices((i) => {
+  if (!choosing() || !dlg?.choice) return;
+  dlg.choice.cursor = i;
+  playSfx('ok');
+  advanceDialog();
+});
+onScriptSound(playSfx);
+
+const applySettings = () => setAudio(settings.bgm, settings.se, settings.volume / VOLUME_MAX);
 onSettingsChange(applySettings);
 applySettings();
 
 let last = 0;
 /** 起動してからの秒数（噴水や吹き出しの動きに使う） */
 let time = 0;
+/** 文字送りの音のため、前のフレームに出ていた文字数 */
+let shownChars = 0;
+
+/** 1 文字ずつ出ているときだけ音を鳴らす（一度に全部出たときや、空白では鳴らさない） */
+function textSound() {
+  if (!dlg) {
+    shownChars = 0;
+    return;
+  }
+  const n = dlg.n;
+  const ch = dlg.pages[dlg.i][n - 1];
+  if (n === shownChars + 1 && ch && ch.trim()) playSfx('text');
+  shownChars = n;
+}
 
 function loop(ts: number) {
   const dt = Math.min(0.05, (ts - (last || ts)) / 1000);
@@ -79,9 +136,11 @@ function loop(ts: number) {
   time += dt;
 
   updateDialog(dt);
+  textSound();
+  updateScript(dt);
   if (updateWarp(dt)) playSong(scene().def.music);
 
-  const busy = !!dlg || !!menu || warping();
+  const busy = !!title || !!dlg || !!menu || warping() || scriptRunning();
   if (busy) {
     clearTap();
   } else if (!hero.moving) {
@@ -92,7 +151,8 @@ function loop(ts: number) {
       } else {
         hero.dir = d;
         const w = warpAt(...front());
-        if (w) startWarp(w);
+        if (w) enterWarp(w);
+        else playSfx('bump');
       }
     }
   }
@@ -106,9 +166,10 @@ function loop(ts: number) {
     }
   }
 
-  draw(time, busy, settings.minimap && !menu);
+  draw(time, busy, settings.minimap && !menu && !title);
   renderDialogBox(dlg);
   renderMenu(menu, settings);
+  renderTitle(title);
   requestAnimationFrame(loop);
 }
 
@@ -127,12 +188,14 @@ function start(d: Snapshot = {}) {
   if (Number.isInteger(d.x) && Number.isInteger(d.y) && free(d.x!, d.y!, hero)) place(hero, d.x!, d.y!, hero.dir);
   else if (id !== START_SCENE) enterScene(START_SCENE, x, y, hero.dir);
   if (d.dir && DIRS[d.dir]) hero.dir = d.dir;
+  // 作り直しで続きから動かすとき以外は、タイトル画面から
+  if (!isSceneId(d.scene)) openTitle();
   playSong(scene().def.music);
   requestAnimationFrame(loop);
 }
 
 // 開発中だけ、コンソールから状態をのぞけるようにする（npm run build では消える）
-if (import.meta.env.DEV) Object.assign(window, { __game: { hero, scene } });
+if (import.meta.env.DEV) Object.assign(window, { __game: { hero, scene, progress } });
 
 const hot = window.claude?.hot;
 try {

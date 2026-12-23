@@ -1,10 +1,12 @@
 /*
- * 設定（BGM のオン・オフと音量、ミニマップ、メッセージの速さ）。ブラウザに保存し、次に開いたときも引き継ぐ。
+ * 設定（BGM と効果音のオン・オフ、音量、ミニマップ、メッセージの速さ）。ブラウザに保存し、次に開いたときも引き継ぐ。
  */
 
 export interface Settings {
   bgm: boolean;
-  /** 0〜10 */
+  /** 効果音 */
+  se: boolean;
+  /** 0〜10（BGM と効果音の両方） */
   volume: number;
   /** ミニマップを出すか */
   minimap: boolean;
@@ -19,13 +21,14 @@ const isTextSpeed = (v: unknown): v is TextSpeed => TEXT_SPEEDS.includes(v as Te
 
 export const VOLUME_MAX = 10;
 const KEY = 'pixel-town:settings';
-const DEFAULTS: Settings = { bgm: true, volume: 5, minimap: true, textSpeed: 'normal' };
+const DEFAULTS: Settings = { bgm: true, se: true, volume: 5, minimap: true, textSpeed: 'normal' };
 
 function load(): Settings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
     return {
       bgm: typeof raw.bgm === 'boolean' ? raw.bgm : DEFAULTS.bgm,
+      se: typeof raw.se === 'boolean' ? raw.se : DEFAULTS.se,
       volume: Number.isInteger(raw.volume) ? clampVolume(raw.volume!) : DEFAULTS.volume,
       minimap: typeof raw.minimap === 'boolean' ? raw.minimap : DEFAULTS.minimap,
       textSpeed: isTextSpeed(raw.textSpeed) ? raw.textSpeed : DEFAULTS.textSpeed,

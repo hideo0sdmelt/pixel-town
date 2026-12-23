@@ -15,6 +15,65 @@ export interface Palette {
 
 export type Look = { kind: 'human'; pal: Palette } | { kind: 'cat' } | { kind: 'dog' };
 
+/** 持ち物の種類。名前と説明は data/items.ts */
+export type ItemId = 'brooch';
+
+/** 効果音の種類 */
+export type SfxId = 'cursor' | 'ok' | 'cancel' | 'text' | 'bump' | 'door' | 'get' | 'save';
+
+/** 進行の条件。書いたものが全部当てはまるときだけ true */
+export interface Check {
+  /** このフラグが立っている */
+  flag?: string;
+  /** このフラグが立っていない */
+  not?: string;
+  /** この物を持っている */
+  has?: ItemId;
+  /** この物を持っていない */
+  lacks?: ItemId;
+}
+
+/**
+ * イベントの 1 手。上から順に実行する。
+ * 「話しかけた相手」は、そのイベントを持っている町の人
+ */
+export type Step =
+  /** 話す（name を省くと相手の名前、'' なら名前なし） */
+  | { say: string[]; name?: string }
+  /** 「はい・いいえ」で聞いて、答えで分かれる */
+  | { ask: string[]; name?: string; yes: Step[]; no: Step[] }
+  /** フラグを立てる */
+  | { set: string }
+  /** 物をもらう・渡す */
+  | { give: ItemId }
+  | { take: ItemId }
+  /** 効果音を鳴らす */
+  | { sound: SfxId }
+  /** 相手がその場で向きを順に変える（くるっと回るなど） */
+  | { turn: Dir[] }
+  /** 相手が歩く（ふさがっていたら、少し待ってその 1 歩はあきらめる） */
+  | { walk: Dir[] }
+  /** 相手が主人公のほうを向く */
+  | { faceHero: true }
+  /** 秒数だけ待つ */
+  | { wait: number }
+  /** 条件で分かれる */
+  | { if: Check; then: Step[]; else?: Step[] };
+
+/** 町の人のイベント。上から順に、if が当てはまる最初のものを実行する。どれも当てはまらなければ、ふつうのセリフ（lines） */
+export interface NpcEvent {
+  if?: Check;
+  steps: Step[];
+}
+
+/** 地面に落ちている物。flag が立つまで置いてあり、調べると拾える */
+export interface Pickup {
+  x: number;
+  y: number;
+  item: ItemId;
+  flag: string;
+}
+
 export interface EntityDef {
   x: number;
   y: number;
@@ -27,6 +86,8 @@ export interface EntityDef {
   look: Look;
   /** 話しかけるたびに順に返すセリフ。1 つの要素が 1 回の会話（ページの配列） */
   lines?: string[][];
+  /** 条件つきのイベント。当てはまるものがあれば lines より先に使う */
+  events?: NpcEvent[];
 }
 
 export interface Building {
@@ -83,6 +144,8 @@ export interface SceneDef {
    * 建物の壁の落書きや、隠れた物など
    */
   spots?: Record<string, string[]>;
+  /** 地面に落ちている物 */
+  pickups?: Pickup[];
   npcs: EntityDef[];
   warps: Warp[];
   music: SongId;

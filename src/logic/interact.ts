@@ -1,14 +1,19 @@
 /*
  * 主人公の目の前に何があるかを調べ、話す内容を決める。
  */
+import { ITEMS } from '../data/items';
+import type { Step } from '../data/types';
 import { DIRS, OPP } from './dir';
 import type { Entity } from './entities';
+import { check, hasFlag, setFlag, talkedFlag } from './progress';
 import { at, inside, scene } from './world';
 
 export interface Examined {
   name: string;
   pages: string[];
   npc: Entity | null;
+  /** ふつうの会話の代わりに実行するイベント */
+  script?: Step[];
 }
 
 /** 話しかけられる相手（目の前、またはカウンター越し）。歩いている人には話しかけられない */
@@ -27,6 +32,9 @@ export function examine(hero: Entity): Examined | null {
   if (npc) {
     npc.dir = OPP[hero.dir];
     npc.talking = true;
+    setFlag(talkedFlag(npc.id));
+    const ev = npc.events.find((e) => check(e.if));
+    if (ev) return { name: npc.name, pages: [], npc, script: ev.steps };
     const pages = npc.lines[npc.li % npc.lines.length];
     npc.li++;
     return { name: npc.name, pages, npc };
@@ -39,6 +47,13 @@ export function examine(hero: Entity): Examined | null {
   if (!inside(fx, fy)) return null;
 
   const found = (pages: string[] | undefined) => (pages ? { name: '', pages, npc: null } : null);
+
+  // 落ちている物を拾う
+  const pk = s.def.pickups?.find((p) => p.x === fx && p.y === fy && !hasFlag(p.flag));
+  if (pk) {
+    const script: Step[] = [{ sound: 'get' }, { give: pk.item }, { set: pk.flag }, { say: [`${ITEMS[pk.item].name}を拾った！`] }];
+    return { name: '', pages: [], npc: null, script };
+  }
 
   // 決まったマスの落書きや隠れた物
   const spot = s.def.spots?.[`${fx},${fy}`];
