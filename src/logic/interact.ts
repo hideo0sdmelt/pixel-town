@@ -9,11 +9,7 @@ export interface Examined {
   name: string;
   pages: string[];
   npc: Entity | null;
-  /** 遊び方の案内を消すきっかけになるか（壁を調べただけなら false） */
-  found: boolean;
 }
-
-const WALL_MESSAGE = ['建物の壁だ。'];
 
 /** 話しかけられる相手（目の前、またはカウンター越し）。歩いている人には話しかけられない */
 export function talkTarget(hero: Entity): Entity | null {
@@ -33,7 +29,7 @@ export function examine(hero: Entity): Examined | null {
     npc.talking = true;
     const pages = npc.lines[npc.li % npc.lines.length];
     npc.li++;
-    return { name: npc.name, pages, npc, found: true };
+    return { name: npc.name, pages, npc };
   }
 
   const s = scene();
@@ -42,11 +38,21 @@ export function examine(hero: Entity): Examined | null {
   const fy = hero.y + dy;
   if (!inside(fx, fy)) return null;
 
+  const found = (pages: string[] | undefined) => (pages ? { name: '', pages, npc: null } : null);
+
+  // 決まったマスの落書きや隠れた物
+  const spot = s.def.spots?.[`${fx},${fy}`];
+  if (spot) return found(spot);
+
+  // 建物は扉と窓だけ。壁そのものは調べられない
   const b = s.bmap[fy][fx];
-  if (b && b.msg && fx === b.door && fy === b.y + b.h - 1) return { name: '', pages: b.msg, npc: null, found: true };
-  if (b) return { name: '', pages: WALL_MESSAGE, npc: null, found: false };
+  if (b) {
+    if (fy !== b.y + b.h - 1) return null;
+    if (fx === b.door) return found(b.msg);
+    const isWindow = fx > b.x && fx < b.x + b.w - 1;
+    return isWindow ? found(b.window) : null;
+  }
 
   const c = s.map[fy][fx];
-  const pages = c === 's' ? s.def.signs?.[`${fx},${fy}`] : s.def.examine[c];
-  return pages ? { name: '', pages, npc: null, found: true } : null;
+  return found(c === 's' ? s.def.signs?.[`${fx},${fy}`] : s.def.examine[c]);
 }

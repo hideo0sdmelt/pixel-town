@@ -50,6 +50,15 @@ function tree(x: number, y: number) {
   TREE.forEach((r, j) => { for (let i = 0; i < 16; i++) { const c = r[i]; if (c !== '.') R(x * T + i, y * T + j, 1, 1, c === 'k' ? K : TPAL[c]); } });
 }
 
+const TOWN_TREE = ['................', '.....kkkkkk.....', '...kkllllggkk...', '..klllgggggggk..', '..kllgogggoggk..', '.klggggggggGGGk.', '.kgggoggggGoGGk.', '.kgggggggGGGGGk.', '..kgGgGGGoGGGk..', '..kkGGGGGGGGkk..', '....kkkttkkk....', '......kttk......', '...kkkkttkkkk...', '..kssssssssssk..', '..kSSSSSSSSSSk..', '...kkkkkkkkkk...'];
+const YPAL: Record<string, string> = { ...TPAL, o: '#ef7d57', s: '#c2c3c7', S: '#8f8f9c' };
+
+/** 町の中の木（まわりの森の木とは見た目を変える。実がなっていて、石の植え込みがある） */
+function townTree(x: number, y: number) {
+  grass(x, y);
+  TOWN_TREE.forEach((r, j) => { for (let i = 0; i < 16; i++) { const c = r[i]; if (c !== '.') R(x * T + i, y * T + j, 1, 1, c === 'k' ? K : YPAL[c]); } });
+}
+
 function well(x: number, y: number) {
   grass(x, y);
   const X = x * T, Y = y * T;
@@ -118,6 +127,7 @@ const TILES: Record<string, (x: number, y: number) => void> = {
   '=': path,
   W: path,
   T: tree,
+  Y: townTree,
   f: flowers,
   o: well,
   b: barrel,

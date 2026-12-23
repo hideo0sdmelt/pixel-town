@@ -45,7 +45,7 @@ function action() {
   }
   const r = examine(hero);
   if (!r) return;
-  if (r.found) hideHint();
+  hideHint();
   openDialog(r.name, r.pages, r.npc);
 }
 

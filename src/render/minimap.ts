@@ -14,7 +14,7 @@ const PX = 2;
 
 /** 地図の記号ごとの色（場面の絵の組ごと） */
 const COLORS: Record<Scene['def']['tileset'], Record<string, string>> = {
-  town: { T: '#2b6e36', '.': '#5fb34a', f: '#5fb34a', '=': '#e3c48c', W: '#41a6f6', o: '#94b0c2', s: '#a8642c', b: '#a8642c' },
+  town: { T: '#2b6e36', Y: '#2b6e36', '.': '#5fb34a', f: '#5fb34a', '=': '#e3c48c', W: '#41a6f6', o: '#94b0c2', s: '#a8642c', b: '#a8642c' },
   inn: { X: '#2b2d42', w: '#e9d3a4', v: '#9fe4ff', F: '#e9d3a4', '.': '#c08552', r: '#b13e53', t: '#7a4a2a', c: '#8a4b22', Q: '#f4f4f4', q: '#41a6f6', p: '#38b764', m: '#5d4a3a' },
 };
 

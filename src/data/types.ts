@@ -44,6 +44,8 @@ export interface Building {
   chim?: boolean;
   /** 扉を調べたときのメッセージ（中に入れる建物にはない） */
   msg?: string[];
+  /** 窓（壁のいちばん下の段の、扉以外の列）を調べたときのメッセージ */
+  window?: string[];
 }
 
 export type SceneId = 'town' | 'inn';
@@ -74,8 +76,13 @@ export interface SceneDef {
   talkOver?: string;
   /** 看板の文字（"x,y" ごと） */
   signs?: Record<string, string[]>;
-  /** 地図の記号ごとの、調べたときのメッセージ */
+  /** 地図の記号ごとの、調べたときのメッセージ（書いていない記号は調べられない） */
   examine: Record<string, string[]>;
+  /**
+   * 決まったマス（"x,y"）だけの、調べたときのメッセージ。記号や建物よりも優先する。
+   * 建物の壁の落書きや、隠れた物など
+   */
+  spots?: Record<string, string[]>;
   npcs: EntityDef[];
   warps: Warp[];
   music: SongId;
