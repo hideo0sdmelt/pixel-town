@@ -20,3 +20,10 @@ export function flipped(src: HTMLCanvasElement) {
   x.drawImage(src, 0, 0);
   return c;
 }
+
+/** マスごとに決まった乱数（毎回同じ模様になる） */
+export function rnd(x: number, y: number, i: number) {
+  let h = (x * 374761393 + y * 668265263 + i * 362437) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}

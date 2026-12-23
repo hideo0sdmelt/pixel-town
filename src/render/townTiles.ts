@@ -1,20 +1,17 @@
 /*
- * 背景（地面・建物・木など、動かないもの）を一度だけ描く。
+ * 町の背景（地面・建物・木など、動かないもの）を一度だけ描く。
  */
 import { K, T } from '../config';
-import { BUILDINGS, type Building } from '../data/map';
-import { H, W, isPath, map } from '../logic/world';
-import { fill, makeCanvas } from './canvas';
+import type { Building } from '../data/types';
+import type { Scene } from '../logic/world';
+import { fill, makeCanvas, rnd } from './canvas';
 
 let g: CanvasRenderingContext2D;
+let sc: Scene;
 const R = (x: number, y: number, w: number, h: number, c: string) => fill(g, x, y, w, h, c);
 
-/** マスごとに決まった乱数（毎回同じ模様になる） */
-function rnd(x: number, y: number, i: number) {
-  let h = (x * 374761393 + y * 668265263 + i * 362437) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
+const isPath = (x: number, y: number) =>
+  x >= 0 && y >= 0 && x < sc.W && y < sc.H && (sc.map[y][x] === '=' || sc.map[y][x] === 'W');
 
 function grass(x: number, y: number) {
   const X = x * T, Y = y * T;
@@ -127,10 +124,11 @@ const TILES: Record<string, (x: number, y: number) => void> = {
   s: sign,
 };
 
-export function buildBackground(): HTMLCanvasElement {
-  const bg = makeCanvas(W * T, H * T);
+export function buildTown(s: Scene): HTMLCanvasElement {
+  sc = s;
+  const bg = makeCanvas(s.W * T, s.H * T);
   g = bg.getContext('2d')!;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) (TILES[map[y][x]] ?? grass)(x, y);
-  BUILDINGS.forEach(building);
+  for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) (TILES[s.map[y][x]] ?? grass)(x, y);
+  (s.def.buildings ?? []).forEach(building);
   return bg;
 }

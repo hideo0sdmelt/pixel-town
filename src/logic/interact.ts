@@ -1,10 +1,9 @@
 /*
  * 主人公の目の前に何があるかを調べ、話す内容を決める。
  */
-import { EXAMINE, SIGNS, WALL_MESSAGE } from '../data/map';
 import { DIRS, OPP } from './dir';
-import { at, type Entity } from './entities';
-import { bmap, inside, map } from './world';
+import type { Entity } from './entities';
+import { at, inside, scene } from './world';
 
 export interface Examined {
   name: string;
@@ -14,26 +13,40 @@ export interface Examined {
   found: boolean;
 }
 
-export function examine(hero: Entity): Examined | null {
+const WALL_MESSAGE = ['建物の壁だ。'];
+
+/** 話しかけられる相手（目の前、またはカウンター越し）。歩いている人には話しかけられない */
+export function talkTarget(hero: Entity): Entity | null {
+  const s = scene();
   const [dx, dy] = DIRS[hero.dir];
   const fx = hero.x + dx;
   const fy = hero.y + dy;
+  let npc = at(fx, fy, hero);
+  if (!npc && inside(fx, fy) && s.def.talkOver?.includes(s.map[fy][fx])) npc = at(fx + dx, fy + dy, hero);
+  return npc && !npc.moving ? npc : null;
+}
 
-  const npc = at(fx, fy, hero);
-  if (npc && !npc.moving) {
+export function examine(hero: Entity): Examined | null {
+  const npc = talkTarget(hero);
+  if (npc) {
     npc.dir = OPP[hero.dir];
     npc.talking = true;
     const pages = npc.lines[npc.li % npc.lines.length];
     npc.li++;
     return { name: npc.name, pages, npc, found: true };
   }
+
+  const s = scene();
+  const [dx, dy] = DIRS[hero.dir];
+  const fx = hero.x + dx;
+  const fy = hero.y + dy;
   if (!inside(fx, fy)) return null;
 
-  const b = bmap[fy][fx];
-  if (b && fx === b.door && fy === b.y + b.h - 1) return { name: '', pages: b.msg, npc: null, found: true };
+  const b = s.bmap[fy][fx];
+  if (b && b.msg && fx === b.door && fy === b.y + b.h - 1) return { name: '', pages: b.msg, npc: null, found: true };
   if (b) return { name: '', pages: WALL_MESSAGE, npc: null, found: false };
 
-  const c = map[fy][fx];
-  const pages = c === 's' ? SIGNS[`${fx},${fy}`] : EXAMINE[c];
+  const c = s.map[fy][fx];
+  const pages = c === 's' ? s.def.signs?.[`${fx},${fy}`] : s.def.examine[c];
   return pages ? { name: '', pages, npc: null, found: true } : null;
 }

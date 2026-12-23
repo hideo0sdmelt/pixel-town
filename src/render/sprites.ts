@@ -1,74 +1,194 @@
 /*
- * 人と猫のドット絵を作る。向きごとに 3 コマ（止まっている・右足・左足）。
+ * 人・猫・犬のドット絵を作る。向きごとに 3 コマ（止まっている・右足・左足）。
+ * 絵は 16×16 の文字の並びで書き、記号ごとに色を決める（k は輪郭、. は透明）。
  */
 import { K } from '../config';
-import type { Look, Palette } from '../data/npcs';
+import type { Look } from '../data/types';
 import type { Dir } from '../logic/dir';
 import type { Entity } from '../logic/entities';
-import { fill, flipped, makeCanvas } from './canvas';
+import { fill, makeCanvas } from './canvas';
 
 export type SpriteSet = Record<Dir, HTMLCanvasElement[]>;
+type Colors = Record<string, string>;
 
-/* 人の上半身（記号は Palette のキー、k は輪郭） */
-const HT = {
-  down: ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khsssssshk...', '...ksessssesk...', '...kssssssssk...', '....kssssssk....', '...kccddddcck...', '..ksccccccccsk..', '..ksccccccccsk..', '...kddddddddk...'],
-  up: ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhhhhhk...', '...kshhhhhhsk...', '....kssssssk....', '...kcccccccck...', '..ksccccccccsk..', '..ksccccccccsk..', '...kddddddddk...'],
-  side: ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhssssk...', '...khhhsssesk...', '...khhssssssk...', '....kssssssk....', '....kccccdck....', '....kccsscck....', '....kccsscck....', '....kddddddk....'],
-};
-/* 足（前後向き・横向き、3 コマずつ） */
-const LD = [['....kppkkppk....', '....kppkkppk....', '....kkkkkkkk....'], ['....kppkkppk....', '....kkkkkppk....', '........kkkk....'], ['....kppkkppk....', '....kppkkkkk....', '....kkkk........']];
-const LS = [['.....kppppk.....', '.....kppppk.....', '.....kkkkkk.....'], ['....kpppkppk....', '...kppk.kppk....', '...kkk...kkk....'], ['....kppkpppk....', '....kppk.kppk...', '....kkk...kkk...']];
-
-function mk(rows: string[], pal: Palette, flip: boolean) {
+/** 文字の並びから 16×16 の絵を作る */
+function mk(rows: string[], pal: Colors, flip = false) {
   const c = makeCanvas(16, 16);
   const x = c.getContext('2d')!;
   rows.forEach((r, j) => {
     for (let i = 0; i < 16; i++) {
       const ch = r[i];
       if (!ch || ch === '.') continue;
-      const col = ch === 'k' ? K : pal[ch as keyof Palette];
+      const col = ch === 'k' ? K : pal[ch];
       if (col) fill(x, flip ? 15 - i : i, j, 1, 1, col);
     }
   });
   return c;
 }
 
-function human(pal: Palette): SpriteSet {
-  const s = {} as SpriteSet;
-  for (const d of ['down', 'up', 'right', 'left'] as Dir[]) {
-    const top = d === 'down' ? HT.down : d === 'up' ? HT.up : HT.side;
-    const L = d === 'down' || d === 'up' ? LD : LS;
-    s[d] = L.map((l) => mk(top.concat(l), pal, d === 'left'));
-  }
-  return s;
+/** 上半分（3 コマ共通）と足（コマごと）から、向き 1 つ分の 3 コマを作る */
+const frames = (top: string[], legs: string[][], pal: Colors, flip = false) => legs.map((l) => mk(top.concat(l), pal, flip));
+
+/** 上・下・右の絵から、左は右を反転して作る */
+function set(down: string[], downLegs: string[][], up: string[], upLegs: string[][], side: string[], sideLegs: string[][], pal: Colors): SpriteSet {
+  return {
+    down: frames(down, downLegs, pal),
+    up: frames(up, upLegs, pal),
+    right: frames(side, sideLegs, pal),
+    left: frames(side, sideLegs, pal, true),
+  };
 }
 
-function cat(): SpriteSet {
-  const O = '#ef9d4a', D = '#c4743a', Wt = '#f4f4f4', P = '#f29bb0';
-  const one = (d: Dir, f: number) => {
-    const c = makeCanvas(16, 16);
-    const x = c.getContext('2d')!;
-    const r = (a: number, b: number, w: number, h: number, col: string) => fill(x, a, b, w, h, col);
-    if (d === 'down' || d === 'up') {
-      r(4, 9, 8, 6, K); r(5, 10, 6, 4, O); r(4, 3, 8, 7, K); r(5, 4, 6, 5, O); r(4, 2, 2, 2, K); r(10, 2, 2, 2, K); r(12, 9, 1, 1, K); r(12, 8, 2, 1, K);
-      if (d === 'down') { r(6, 6, 1, 1, K); r(9, 6, 1, 1, K); r(7, 7, 2, 1, P); r(5, 8, 6, 1, '#f7c08a'); r(5, 14, 2, 1, f === 1 ? O : Wt); r(9, 14, 2, 1, f === 2 ? O : Wt); }
-      else { r(6, 5, 4, 1, D); r(5, 14, 2, 1, Wt); r(9, 14, 2, 1, Wt); }
-    } else {
-      r(2, 9, 10, 5, K); r(3, 10, 8, 3, O); r(4, 10, 5, 1, D); r(9, 5, 6, 6, K); r(10, 6, 4, 4, O); r(9, 4, 1, 1, K); r(13, 4, 1, 1, K); r(12, 7, 1, 1, K); r(14, 8, 1, 1, P);
-      r(1, 5, 1, 5, K); r(2, 9, 1, 1, K);
-      const lg = f === 0 ? [3, 9] : f === 1 ? [2, 10] : [4, 8];
-      r(lg[0], 14, 2, 2, K); r(lg[1], 14, 2, 2, K); r(lg[0], 14, 1, 1, Wt); r(lg[1], 14, 1, 1, Wt);
-    }
-    return c;
-  };
-  const s = {} as SpriteSet;
-  for (const d of ['down', 'up', 'right'] as Dir[]) s[d] = [0, 1, 2].map((f) => one(d, f));
-  s.left = [0, 1, 2].map((f) => flipped(one('right', f)));
-  return s;
+/* ---------- 人（h 髪・s 肌・e 目・c 服・d 服の影・p ズボン） ---------- */
+const HUMAN_DOWN = ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khsssssshk...', '...ksessssesk...', '...kssssssssk...', '....kssssssk....', '...kccddddcck...', '..ksccccccccsk..', '..ksccccccccsk..', '...kddddddddk...'];
+const HUMAN_UP = ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhhhhhk...', '...kshhhhhhsk...', '....kssssssk....', '...kcccccccck...', '..ksccccccccsk..', '..ksccccccccsk..', '...kddddddddk...'];
+const HUMAN_SIDE = ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhssssk...', '...khhhsssesk...', '...khhssssssk...', '....kssssssk....', '....kccccdck....', '....kccsscck....', '....kccsscck....', '....kddddddk....'];
+const HUMAN_LEGS_FB = [['....kppkkppk....', '....kppkkppk....', '....kkkkkkkk....'], ['....kppkkppk....', '....kkkkkppk....', '........kkkk....'], ['....kppkkppk....', '....kppkkkkk....', '....kkkk........']];
+const HUMAN_LEGS_SIDE = [['.....kppppk.....', '.....kppppk.....', '.....kkkkkk.....'], ['....kpppkppk....', '...kppk.kppk....', '...kkk...kkk....'], ['....kppkpppk....', '....kppk.kppk...', '....kkk...kkk...']];
+
+/* ---------- 猫（o 毛・d しま・w 白・p 桃色・g 目） ----------
+ * とがった耳・ひげ・細く立てたしっぽ・縦長の目で、犬と見分けがつくようにする */
+const CAT_PAL: Colors = { o: '#ef9d4a', d: '#c4743a', w: '#f4f4f4', p: '#f29bb0', g: '#8fd16a' };
+const CAT_DOWN = [
+  '................',
+  '...k........k...',
+  '..kpk......kpk..',
+  '..kppk....kppk..',
+  '..koookkkkoook..',
+  '..koododdodook..',
+  '.kooooooooooook.',
+  '.koogkooookgook.',
+  'wkoogkooookgookw',
+  '.koooooppoooook.',
+  'wkoowwwkkwwwookw',
+  '..kkoowwwwookk..',
+  '...koowwwwook...',
+  '...koowwwwook...',
+];
+const CAT_UP = [
+  '................',
+  '...k........k...',
+  '..kok......kok..',
+  '..kook....kook..',
+  '..koookkkkoook..',
+  '..koododdodook..',
+  '.kooooooooooook.',
+  '.koodooddoodook.',
+  '.kooooooooooook.',
+  '.kooooooooooook.',
+  '.kooooooooooook.',
+  '..kkooooooookkk.',
+  '...kododdodokkok',
+  '...kooooooooook.',
+];
+const CAT_FB_LEGS = [
+  ['...kwwoooowwk...', '...kkkkkkkkkk...'],
+  ['...kwwoooookk...', '...kkkkkkk......'],
+  ['...kkooooowwk...', '......kkkkkkk...'],
+];
+const CAT_UP_LEGS = [
+  ['...kooooooook...', '...kkkkkkkkkk...'],
+  ['...koooooookk...', '...kkkkkkk......'],
+  ['...kkoooooook...', '......kkkkkkk...'],
+];
+const CAT_SIDE = [
+  '.........k..k...',
+  '.k......kpkkpk..',
+  'kok.....kooooook',
+  'kok....koooooook',
+  'kok....koooogkok',
+  'kok....koooogkpk',
+  '.kok...koooowwkw',
+  '..kok..kkowwwkk.',
+  '...kkkkkkoowwk..',
+  '..koodooodowwk..',
+  '..kooooooooook..',
+  '..koowwwwwoook..',
+  '...kkkkkkkkkk...',
+];
+const CAT_SIDE_LEGS = [
+  ['...kok....kok...', '...kok....kok...', '...kwk....kwk...'],
+  ['...kok....kok...', '..kok......kok..', '..kwk......kwk..'],
+  ['...kok....kok...', '....kok..kok....', '....kwk..kwk....'],
+];
+
+/* ---------- 犬（o 毛・d 耳・w 白・p 舌・r 首輪・n 鼻） ----------
+ * たれた耳・つき出た鼻先・出した舌・首輪 */
+const DOG_PAL: Colors = { o: '#d9a066', d: '#8f563b', w: '#f4ecd8', p: '#e86a8a', r: '#d0443e', n: '#1a1c2c' };
+const DOG_DOWN = [
+  '................',
+  '....kkkkkkkk....',
+  '...kooooooook...',
+  '.kkdoooooooodkk.',
+  'kdddoooooooodddk',
+  'kddkokooookokddk',
+  'kddkoowwwwookddk',
+  '.kdkowwnnwwokdk.',
+  '..kkowwwwwwokk..',
+  '...kkwwppwwkk...',
+  '...krrrrrrrrk.k.',
+  '..kooooooooookok',
+  '..kooowwwwoookk.',
+  '..kooooooooook..',
+];
+const DOG_UP = [
+  '................',
+  '....kkkkkkkk....',
+  '...kooooooook...',
+  '.kkdoooooooodkk.',
+  'kdddoooooooodddk',
+  'kdddoooooooodddk',
+  'kdddoooooooodddk',
+  '.kdkooooooookdk.',
+  '..kkooooooookk..',
+  '...kkoooooookk..',
+  '...krrrrrrrrk...',
+  '..kooooooooook..',
+  '..kooooooooook..',
+  '..kooooooooook..',
+];
+const DOG_FB_LEGS = [
+  ['...kwwkkkkwwk...', '...kkkk..kkkk...'],
+  ['...kwwkkkkook...', '...kkkk..kwwk...'],
+  ['...kookkkkwwk...', '...kwwk..kkkk...'],
+];
+const DOG_UP_LEGS = [
+  ['...kookkkkook...', '...kkkk..kkkk...'],
+  ['...kookkkkook...', '...kkkk..kook...'],
+  ['...kookkkkook...', '...kook..kkkk...'],
+];
+const DOG_SIDE = [
+  '................',
+  '........kkkkk...',
+  '.......koooookk.',
+  '.k.....kdoookwkk',
+  'kok...kddookowwk',
+  'kok...kddooowwnn',
+  '.kok..kddkowwwk.',
+  '..kok.krrrkppk..',
+  '...kokkooooook..',
+  '..kooooooooook..',
+  '..kooooooooook..',
+  '..koooowwwwook..',
+  '..kkooooooookk..',
+];
+const DOG_SIDE_LEGS = [
+  ['...kok....kok...', '...kok....kok...', '...kwk....kwk...'],
+  ['...kok....kok...', '..kok......kok..', '..kwk......kwk..'],
+  ['...kok....kok...', '....kok..kok....', '....kwk..kwk....'],
+];
+
+function human(pal: Colors): SpriteSet {
+  return set(HUMAN_DOWN, HUMAN_LEGS_FB, HUMAN_UP, HUMAN_LEGS_FB, HUMAN_SIDE, HUMAN_LEGS_SIDE, pal);
 }
+
+const cat = () => set(CAT_DOWN, CAT_FB_LEGS, CAT_UP, CAT_UP_LEGS, CAT_SIDE, CAT_SIDE_LEGS, CAT_PAL);
+const dog = () => set(DOG_DOWN, DOG_FB_LEGS, DOG_UP, DOG_UP_LEGS, DOG_SIDE, DOG_SIDE_LEGS, DOG_PAL);
 
 function makeSprites(look: Look): SpriteSet {
-  return look.kind === 'cat' ? cat() : human(look.pal);
+  if (look.kind === 'cat') return cat();
+  if (look.kind === 'dog') return dog();
+  return human({ ...look.pal });
 }
 
 const cache = new WeakMap<Entity, SpriteSet>();
@@ -82,3 +202,6 @@ export function spritesOf(e: Entity): SpriteSet {
   }
   return s;
 }
+
+/** 絵の確認用（開発中にコンソールから使う） */
+export const GRIDS = { CAT_DOWN, CAT_UP, CAT_SIDE, DOG_DOWN, DOG_UP, DOG_SIDE };

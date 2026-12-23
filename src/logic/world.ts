@@ -1,24 +1,95 @@
 /*
- * 地図の状態と、通れるかどうかの判定。
+ * 場面（町・宿屋の中）の状態と、通れるかどうかの判定、歩く処理。
  */
-import { BUILDINGS, MAP, PLACEMENTS, type Building } from '../data/map';
+import { HERO, SCENES, START_SCENE } from '../data/scenes';
+import type { Building, SceneDef, SceneId, Warp } from '../data/types';
+import { DIRS, DIR_LIST, type Dir } from './dir';
+import { makeEntity, place, type Entity } from './entities';
 
-export const W = MAP[0].length;
-export const H = MAP.length;
-
-/** 地図の記号（map[y][x]） */
-export const map: string[][] = MAP.map((r) => r.split(''));
-for (const [c, x, y] of PLACEMENTS) map[y][x] = c;
-
-/** そのマスを占めている建物（bmap[y][x]） */
-export const bmap: (Building | null)[][] = map.map((r) => r.map(() => null));
-for (const b of BUILDINGS) {
-  for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) bmap[b.y + j][b.x + i] = b;
+export interface Scene {
+  def: SceneDef;
+  W: number;
+  H: number;
+  /** 地図の記号（map[y][x]） */
+  map: string[][];
+  /** そのマスを占めている建物（bmap[y][x]） */
+  bmap: (Building | null)[][];
+  /** その場面にいる全員（先頭が主人公） */
+  ents: Entity[];
 }
 
-export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
+export const hero = makeEntity({ ...HERO, hero: true });
 
-export const isPath = (x: number, y: number) => inside(x, y) && (map[y][x] === '=' || map[y][x] === 'W');
+function buildScene(def: SceneDef): Scene {
+  const map = def.map.map((r) => r.split(''));
+  for (const [c, x, y] of def.placements ?? []) map[y][x] = c;
+  const bmap: (Building | null)[][] = map.map((r) => r.map(() => null));
+  for (const b of def.buildings ?? []) {
+    for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) bmap[b.y + j][b.x + i] = b;
+  }
+  return { def, W: map[0].length, H: map.length, map, bmap, ents: [hero, ...def.npcs.map((n) => makeEntity(n))] };
+}
+
+const scenes = Object.fromEntries(Object.values(SCENES).map((d) => [d.id, buildScene(d)])) as Record<SceneId, Scene>;
+
+let current = scenes[START_SCENE];
+
+/** 今の場面 */
+export const scene = () => current;
+
+export const isSceneId = (id: unknown): id is SceneId => typeof id === 'string' && id in scenes;
+
+/** 場面を移り、主人公を (x, y) に置く */
+export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
+  current = scenes[id];
+  place(hero, x, y, dir);
+}
+
+export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < current.W && y < current.H;
 
 /** 地形や建物で通れないマスか */
-export const solid = (x: number, y: number) => !inside(x, y) || 'TWosb'.includes(map[y][x]) || !!bmap[y][x];
+export const solid = (x: number, y: number) =>
+  !inside(x, y) || current.def.solid.includes(current.map[y][x]) || !!current.bmap[y][x];
+
+/** (x, y) にいる、または向かっている自分以外の誰か */
+export const at = (x: number, y: number, self?: Entity) =>
+  current.ents.find((e) => e !== self && ((e.x === x && e.y === y) || (e.moving && e.tx === x && e.ty === y)));
+
+export const free = (x: number, y: number, self?: Entity) => !solid(x, y) && !at(x, y, self);
+
+/** そのマスに入ると別の場面へ移るなら、その行き先 */
+export const warpAt = (x: number, y: number): Warp | undefined => current.def.warps.find((w) => w.x === x && w.y === y);
+
+/** d の向きへ 1 マス歩き出す。歩けなければ false */
+export function step(e: Entity, d: Dir): boolean {
+  e.dir = d;
+  const [dx, dy] = DIRS[d];
+  const nx = e.x + dx;
+  const ny = e.y + dy;
+  if (!free(nx, ny, e)) return false;
+  e.tx = nx;
+  e.ty = ny;
+  e.moving = true;
+  e.t = 0;
+  e.step++;
+  return true;
+}
+
+/** 町の人が家のまわりをうろうろする */
+export function wander(e: Entity, dt: number) {
+  if (!e.r || e.moving || e.talking) return;
+  e.timer -= dt;
+  if (e.timer > 0) return;
+  e.timer = 1.2 + Math.random() * 2.6;
+  const d = DIR_LIST[(Math.random() * 4) | 0];
+  if (Math.random() < 0.35) {
+    e.dir = d;
+    return;
+  }
+  const [dx, dy] = DIRS[d];
+  if (Math.abs(e.x + dx - e.home.x) > e.r || Math.abs(e.y + dy - e.home.y) > e.r) {
+    e.dir = d;
+    return;
+  }
+  step(e, d);
+}

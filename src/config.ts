@@ -6,3 +6,5 @@ export const VW = 256;
 export const VH = 192;
 /** 輪郭線の色 */
 export const K = '#1a1c2c';
+/** ダッシュ中は歩く速さを何倍にするか */
+export const DASH = 1.8;

@@ -1,10 +1,10 @@
 /*
- * 主人公と町の人たちの状態と、歩く処理。
+ * 主人公と町の人たちの状態と、1 マス分の移動。
+ * 「どこへ歩けるか」は world.ts が決める。
  */
-import { T } from '../config';
-import { HERO, NPCS, type EntityDef, type Look } from '../data/npcs';
-import { DIRS, DIR_LIST, type Dir } from './dir';
-import { solid } from './world';
+import { DASH, T } from '../config';
+import type { EntityDef, Look } from '../data/types';
+import type { Dir } from './dir';
 
 export interface Entity {
   /** 今いるマス */
@@ -28,6 +28,8 @@ export interface Entity {
   timer: number;
   r: number;
   spd: number;
+  /** ダッシュ中か */
+  dash: boolean;
   home: { x: number; y: number };
   look: Look;
   hero: boolean;
@@ -36,10 +38,8 @@ export interface Entity {
   lines: string[][];
 }
 
-export const ents: Entity[] = [];
-
-function ent(o: EntityDef & { hero?: boolean }): Entity {
-  const e: Entity = {
+export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
+  return {
     dir: 'down',
     r: 0,
     spd: 3,
@@ -53,43 +53,29 @@ function ent(o: EntityDef & { hero?: boolean }): Entity {
     step: 0,
     li: 0,
     timer: 1 + Math.random() * 2,
+    dash: false,
     home: { x: o.x, y: o.y },
     hero: !!o.hero,
     talking: false,
     name: o.name ?? '',
     lines: o.lines ?? [],
   };
-  ents.push(e);
-  return e;
 }
 
-export const hero = ent({ ...HERO, hero: true });
-for (const n of NPCS) ent(n);
-
-/** (x, y) にいる、または向かっている自分以外の誰か */
-export const at = (x: number, y: number, self?: Entity) =>
-  ents.find((e) => e !== self && ((e.x === x && e.y === y) || (e.moving && e.tx === x && e.ty === y)));
-
-export const free = (x: number, y: number, self?: Entity) => !solid(x, y) && !at(x, y, self);
-
-/** d の向きへ 1 マス歩き出す。歩けなければ false */
-export function step(e: Entity, d: Dir): boolean {
-  e.dir = d;
-  const [dx, dy] = DIRS[d];
-  const nx = e.x + dx;
-  const ny = e.y + dy;
-  if (!free(nx, ny, e)) return false;
-  e.tx = nx;
-  e.ty = ny;
-  e.moving = true;
+/** その場に置き直す（歩いている途中なら止める） */
+export function place(e: Entity, x: number, y: number, dir: Dir) {
+  e.x = e.tx = x;
+  e.y = e.ty = y;
+  e.px = x * T;
+  e.py = y * T;
+  e.moving = false;
   e.t = 0;
-  e.step++;
-  return true;
+  e.dir = dir;
 }
 
 export function move(e: Entity, dt: number) {
   if (!e.moving) return;
-  e.t += dt * e.spd;
+  e.t += dt * e.spd * (e.dash ? DASH : 1);
   if (e.t >= 1) {
     e.x = e.tx;
     e.y = e.ty;
@@ -102,23 +88,4 @@ export function move(e: Entity, dt: number) {
     e.px = e.x * T;
     e.py = e.y * T;
   }
-}
-
-/** 町の人が家のまわりをうろうろする */
-export function wander(e: Entity, dt: number) {
-  if (!e.r || e.moving || e.talking) return;
-  e.timer -= dt;
-  if (e.timer > 0) return;
-  e.timer = 1.2 + Math.random() * 2.6;
-  const d = DIR_LIST[(Math.random() * 4) | 0];
-  if (Math.random() < 0.35) {
-    e.dir = d;
-    return;
-  }
-  const [dx, dy] = DIRS[d];
-  if (Math.abs(e.x + dx - e.home.x) > e.r || Math.abs(e.y + dy - e.home.y) > e.r) {
-    e.dir = d;
-    return;
-  }
-  step(e, d);
 }

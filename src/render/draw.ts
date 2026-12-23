@@ -2,16 +2,14 @@
  * 毎フレームの描画。状態は読むだけで、書き換えない。
  */
 import { K, T, VH, VW } from '../config';
-import { FOUNTAIN } from '../data/map';
-import { DIRS } from '../logic/dir';
-import { at, ents, hero } from '../logic/entities';
-import { H, W } from '../logic/world';
+import { talkTarget } from '../logic/interact';
+import { fadeAlpha } from '../logic/warp';
+import { hero, scene } from '../logic/world';
+import { backgroundOf } from './background';
 import { fill } from './canvas';
 import { spritesOf } from './sprites';
-import { buildBackground } from './tiles';
 
 let ctx: CanvasRenderingContext2D;
-let bg: HTMLCanvasElement;
 /** カメラの位置（地図の左上からのピクセル） */
 let cx = 0, cy = 0;
 
@@ -20,7 +18,12 @@ const R = (x: number, y: number, w: number, h: number, c: string) => fill(ctx, x
 export function initRenderer(canvas: HTMLCanvasElement) {
   ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  bg = buildBackground();
+}
+
+/** 主人公を真ん中に。地図が画面より小さければ、地図を真ん中に置く */
+function camera(size: number, view: number, p: number) {
+  if (size <= view) return Math.round((size - view) / 2);
+  return Math.round(Math.max(0, Math.min(size - view, p + 8 - view / 2)));
 }
 
 /** 角を落とした四角 */
@@ -29,8 +32,8 @@ function chamfer(x: number, y: number, w: number, h: number, c: string) {
 }
 
 /** 噴水（水が動くので毎フレーム描く） */
-function fountain(clock: number) {
-  const X = FOUNTAIN.x * T - cx, Y = FOUNTAIN.y * T - cy;
+function fountain(fx: number, fy: number, clock: number) {
+  const X = fx * T - cx, Y = fy * T - cy;
   chamfer(X + 1, Y + 2, 30, 29, K); chamfer(X + 2, Y + 3, 28, 27, '#94b0c2'); R(X + 4, Y + 3, 24, 1, '#c2d3df');
   chamfer(X + 5, Y + 6, 22, 21, '#5f7a92'); chamfer(X + 6, Y + 7, 20, 19, '#41a6f6');
   // 水面の波紋
@@ -48,23 +51,24 @@ function fountain(clock: number) {
 
 /** 話しかけられる相手の頭の上に出す吹き出し */
 function talkBubble(clock: number) {
-  const [dx, dy] = DIRS[hero.dir];
-  const n = at(hero.x + dx, hero.y + dy, hero);
-  if (!n || n.moving) return;
+  const n = talkTarget(hero);
+  if (!n) return;
   const x = Math.round(n.px) - cx + 9, y = Math.round(n.py) - cy - 9 + (Math.floor(clock * 2) % 2);
   R(x, y, 9, 7, K); R(x + 1, y + 1, 7, 5, '#f4f4f4'); R(x + 2, y + 7, 2, 1, K); R(x + 2, y + 3, 1, 1, K); R(x + 4, y + 3, 1, 1, K); R(x + 6, y + 3, 1, 1, K);
 }
 
-export function draw(clock: number, dialogOpen: boolean) {
+/** busy：会話やメニューの最中（吹き出しを出さない） */
+export function draw(clock: number, busy: boolean) {
+  const s = scene();
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, VW, VH);
-  cx = Math.round(Math.max(0, Math.min(W * T - VW, hero.px + 8 - VW / 2)));
-  cy = Math.round(Math.max(0, Math.min(H * T - VH, hero.py + 8 - VH / 2)));
-  ctx.drawImage(bg, -cx, -cy);
-  fountain(clock);
+  cx = camera(s.W * T, VW, hero.px);
+  cy = camera(s.H * T, VH, hero.py);
+  ctx.drawImage(backgroundOf(s), -cx, -cy);
+  if (s.def.fountain) fountain(s.def.fountain.x, s.def.fountain.y, clock);
 
   // 手前（下）にいる人ほど後に描く
-  const list = ents.slice().sort((a, b) => a.py - b.py);
+  const list = s.ents.slice().sort((a, b) => a.py - b.py);
   for (const e of list) {
     const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
     ctx.fillStyle = 'rgba(20,40,20,.28)';
@@ -74,5 +78,11 @@ export function draw(clock: number, dialogOpen: boolean) {
     ctx.drawImage(spritesOf(e)[e.dir][f], x, y - 2);
   }
 
-  if (!dialogOpen && !hero.moving) talkBubble(clock);
+  if (!busy && !hero.moving) talkBubble(clock);
+
+  const a = fadeAlpha();
+  if (a > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${a})`;
+    ctx.fillRect(0, 0, VW, VH);
+  }
 }
