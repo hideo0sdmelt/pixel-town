@@ -11,11 +11,15 @@ const LOOKAHEAD = 0.15;
 const FADE = 0.3;
 
 interface NoteEvent {
-  /** 周波数（noise では 0） */
-  freq: number;
+  /** 周波数（和音なら複数。noise では空） */
+  freqs: number[];
+  /** noise の打ち方（x ハイハット・s スネア・k キック） */
+  drum: Drum;
   /** 長さ（ステップ数） */
   len: number;
 }
+
+type Drum = 'x' | 's' | 'k';
 
 interface Playing {
   id: SongId;
@@ -32,6 +36,8 @@ interface Playing {
 let ac: AudioContext | null = null;
 let master: GainNode;
 let noise: AudioBuffer;
+/** 矩形波の幅（duty）ごとの波形 */
+const pulses = new Map<number, PeriodicWave>();
 let playing: Playing | null = null;
 let wanted: SongId | null = null;
 let enabled = true;
@@ -57,7 +63,9 @@ function parse(ch: Channel): (NoteEvent | null)[] {
     } else if (t === '.') {
       last = null;
     } else {
-      last = { freq: ch.wave === 'noise' ? 0 : freqOf(t), len: 1 };
+      const isNoise = ch.wave === 'noise';
+      const drum: Drum = isNoise && (t === 's' || t === 'k') ? t : 'x';
+      last = { freqs: isNoise ? [] : t.split('+').map(freqOf), drum, len: 1 };
       out[i] = last;
     }
   });
@@ -78,35 +86,94 @@ function prepare(id: SongId, song: Song, out: GainNode, start: number): Playing 
   };
 }
 
-function playTone(ch: Channel, ev: NoteEvent, t: number, dur: number, out: GainNode) {
+/** 幅 duty（0〜1）の矩形波。0.5 がふつうの矩形波で、細いほど硬く明るい音になる */
+function pulseWave(duty: number): PeriodicWave {
+  let w = pulses.get(duty);
+  if (!w) {
+    const n = 64;
+    const real = new Float32Array(n);
+    const imag = new Float32Array(n);
+    for (let k = 1; k < n; k++) real[k] = (2 * Math.sin(k * Math.PI * duty)) / (k * Math.PI);
+    w = ac!.createPeriodicWave(real, imag);
+    pulses.set(duty, w);
+  }
+  return w;
+}
+
+/** 打楽器（noise チャンネル） */
+function playDrum(drum: Drum, vol: number, t: number, out: GainNode) {
   const a = ac!;
   const g = a.createGain();
   g.connect(out);
-  if (ch.wave === 'noise') {
-    const src = a.createBufferSource();
-    src.buffer = noise;
-    const hp = a.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 7000;
-    src.connect(hp).connect(g);
-    g.gain.setValueAtTime(ch.vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-    src.start(t);
-    src.stop(t + 0.06);
+  if (drum === 'k') {
+    // キック：低い音を一気に下げる
+    const o = a.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+    o.connect(g);
+    g.gain.setValueAtTime(vol * 4, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    o.start(t);
+    o.stop(t + 0.15);
     return;
   }
-  const o = a.createOscillator();
-  o.type = ch.wave;
-  o.frequency.value = ev.freq;
-  o.connect(g);
-  const end = t + dur * 0.92;
+  const src = a.createBufferSource();
+  src.buffer = noise;
+  const f = a.createBiquadFilter();
+  const len = drum === 's' ? 0.13 : 0.045;
+  if (drum === 's') {
+    f.type = 'bandpass';
+    f.frequency.value = 1800;
+    f.Q.value = 0.7;
+  } else {
+    f.type = 'highpass';
+    f.frequency.value = 7000;
+  }
+  src.connect(f).connect(g);
+  g.gain.setValueAtTime(drum === 's' ? vol * 2.2 : vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  src.start(t);
+  src.stop(t + len + 0.01);
+}
+
+function playTone(ch: Channel, ev: NoteEvent, t: number, dur: number, out: GainNode, vol = ch.vol) {
+  if (ch.wave === 'noise') {
+    playDrum(ev.drum, vol, t, out);
+    return;
+  }
+  const a = ac!;
+  const g = a.createGain();
+  g.connect(out);
+  const end = t + dur * (ch.gate ?? 0.92);
   const decay = Math.min(t + 0.08, end - 0.01);
+  // 和音は、音の数が増えても大きくなりすぎないようにする
+  const v = vol / Math.sqrt(ev.freqs.length);
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(ch.vol, t + 0.008);
-  g.gain.linearRampToValueAtTime(ch.vol * 0.7, decay);
+  g.gain.linearRampToValueAtTime(v, t + 0.008);
+  g.gain.linearRampToValueAtTime(v * (ch.sustain ?? 0.7), decay);
   g.gain.linearRampToValueAtTime(0, end);
-  o.start(t);
-  o.stop(end + 0.01);
+  for (const freq of ev.freqs) {
+    const o = a.createOscillator();
+    if (ch.wave === 'square' && ch.duty && ch.duty !== 0.5) o.setPeriodicWave(pulseWave(ch.duty));
+    else o.type = ch.wave;
+    o.frequency.value = freq;
+    o.connect(g);
+    // 長い音は、少し遅れて音程をゆらす
+    if (ch.vibrato && end - t > 0.3) {
+      const lfo = a.createOscillator();
+      const depth = a.createGain();
+      lfo.frequency.value = 5.5;
+      depth.gain.setValueAtTime(0, t);
+      depth.gain.linearRampToValueAtTime(0, t + 0.15);
+      depth.gain.linearRampToValueAtTime(freq * (2 ** (ch.vibrato / 1200) - 1), t + 0.35);
+      lfo.connect(depth).connect(o.frequency);
+      lfo.start(t);
+      lfo.stop(end + 0.01);
+    }
+    o.start(t);
+    o.stop(end + 0.01);
+  }
 }
 
 /** 先の分まで音を予約する */
@@ -118,7 +185,10 @@ function tick() {
   while (p.nextTime < ac.currentTime + LOOKAHEAD) {
     p.channels.forEach((ch, i) => {
       const ev = p.events[i][p.step];
-      if (ev) playTone(ch, ev, p.nextTime, ev.len * p.stepDur, p.out);
+      if (!ev) return;
+      playTone(ch, ev, p.nextTime, ev.len * p.stepDur, p.out);
+      // やまびこ：同じ音を少し遅れて小さく鳴らす
+      if (ch.echo) playTone(ch, ev, p.nextTime + ch.echo.steps * p.stepDur, ev.len * p.stepDur, p.out, ch.vol * ch.echo.vol);
     });
     p.nextTime += p.stepDur;
     p.step = (p.step + 1) % p.length;
@@ -156,7 +226,7 @@ export function unlockAudio() {
     master = ac.createGain();
     master.gain.value = volume;
     master.connect(ac.destination);
-    noise = ac.createBuffer(1, ac.sampleRate * 0.1, ac.sampleRate);
+    noise = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     setInterval(tick, 30);

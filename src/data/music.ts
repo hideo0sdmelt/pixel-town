@@ -5,7 +5,8 @@
  *   C4, F#3, Bb2 … その高さの音を鳴らし始める
  *   -             … 前の音を伸ばす
  *   .             … 休み
- *   x             … （noise のみ）打つ
+ *   C4+E4+G4      … 和音（いくつかの音を同時に鳴らす）
+ *   x s k         … （noise のみ）x ハイハット、s スネア、k キック
  *   |             … 小節の区切り（読みやすさのためだけで、無視される）
  */
 import type { SongId } from './types';
@@ -17,6 +18,16 @@ export interface Channel {
   /** 音量（0〜1） */
   vol: number;
   notes: string;
+  /** square の幅（0.125・0.25・0.5）。細いほど硬く明るい、昔のゲーム機らしい音になる。省くと 0.5 */
+  duty?: number;
+  /** 長い音を少し遅れてゆらす深さ（セント。100 で半音）。省くとゆらさない */
+  vibrato?: number;
+  /** 同じ音を steps ステップ遅れて、vol 倍の音量でもう一度鳴らす（やまびこ） */
+  echo?: { steps: number; vol: number };
+  /** 音の長さのうち、実際に鳴らす割合（0〜1）。小さいほど歯切れよく切れる。省くと 0.92 */
+  gate?: number;
+  /** 鳴らし始めのあと、どこまで小さくして伸ばすか（0〜1）。省くと 0.7 */
+  sustain?: number;
 }
 
 export interface Song {
@@ -26,63 +37,137 @@ export interface Song {
 }
 
 export const SONGS: Record<SongId, Song> = {
-  // 町：ハ長調、4 拍子。のんびり明るく
+  // 町：ハ長調、4 拍子。のんびり明るく。A → A' → B（少し高く広がる）→ A'' の 16 小節
   town: {
-    bpm: 116,
-    stepsPerBeat: 2,
+    bpm: 112,
+    stepsPerBeat: 4,
     channels: [
+      // メロディ：細めの矩形波に、長い音だけ軽いゆれ
       {
         wave: 'square',
-        vol: 0.13,
+        duty: 0.25,
+        vol: 0.11,
+        vibrato: 18,
         notes: `
-          E4 .  G4 E4 C5 -  B4 A4 | G4 -  E4 -  A3 -  -  .  |
-          F4 .  A4 F4 C5 -  A4 F4 | G4 -  -  -  D4 -  G3 .  |
-          E4 .  G4 E4 C5 -  D5 C5 | B4 -  A4 -  E4 -  G4 .  |
-          F4 E4 D4 -  G4 F4 D4 B3 | C4 -  -  -  -  -  .  .  |`,
+          E4 -  .  .  G4 -  E4 -  C5 -  -  -  B4 -  A4 - |
+          C5 -  -  -  A4 -  -  -  E4 -  -  -  -  -  .  . |
+          F4 -  .  .  A4 -  F4 -  C5 -  -  -  A4 -  F4 - |
+          G4 -  -  -  -  -  -  -  D4 -  -  -  G4 -  .  . |
+          E4 -  .  .  G4 -  E4 -  B4 C5 -  -  D5 -  C5 - |
+          B4 -  -  -  A4 -  -  -  E4 -  -  -  G4 -  .  . |
+          F4 -  E4 -  D4 -  -  -  G4 -  F4 -  D4 -  B3 - |
+          C4 -  -  -  -  -  -  -  -  -  -  -  .  .  .  . |
+          G4 A4 -  -  C5 -  -  -  F5 -  -  -  E5 -  D5 - |
+          D5 -  -  -  -  -  -  -  B4 -  -  -  G4 -  .  . |
+          G4 -  -  -  B4 -  -  -  E5 -  -  -  D5 -  C5 - |
+          B4 -  -  -  A4 -  -  -  B4 -  -  -  D5 -  .  . |
+          E4 -  .  .  G4 -  E4 -  C5 -  -  -  B4 -  A4 - |
+          C5 -  -  -  A4 -  -  -  E4 -  -  -  G4 -  A4 - |
+          F4 -  A4 -  C5 -  A4 -  G4 -  B4 -  D5 -  B4 - |
+          C5 -  -  -  -  -  -  -  G4 -  -  -  C5 -  .  . |`,
       },
+      // 和音の分散（アルペジオ）：とても細い矩形波で、短く小さく刻む
+      {
+        wave: 'square',
+        duty: 0.125,
+        vol: 0.045,
+        gate: 0.55,
+        sustain: 0.4,
+        notes: `
+          C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 |
+          A3 C4 E4 C4 A3 C4 E4 C4 A3 C4 E4 C4 A3 C4 E4 C4 |
+          A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 |
+          G3 B3 D4 B3 G3 B3 D4 B3 G3 B3 D4 B3 G3 B3 D4 B3 |
+          C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 |
+          A3 C4 E4 C4 A3 C4 E4 C4 A3 C4 E4 C4 A3 C4 E4 C4 |
+          D4 F4 A4 F4 D4 F4 A4 F4 G3 B3 D4 B3 G3 B3 D4 B3 |
+          C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 |
+          A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 A3 C4 F4 C4 |
+          B3 D4 G4 D4 B3 D4 G4 D4 B3 D4 G4 D4 B3 D4 G4 D4 |
+          B3 E4 G4 E4 B3 E4 G4 E4 B3 E4 G4 E4 B3 E4 G4 E4 |
+          B3 D4 F4 D4 B3 D4 F4 D4 B3 D4 F4 D4 B3 D4 F4 D4 |
+          C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 |
+          A3 C4 E4 C4 A3 C4 E4 C4 A3 C4 E4 C4 A3 C4 E4 C4 |
+          A3 C4 F4 C4 A3 C4 F4 C4 B3 D4 G4 D4 B3 D4 G4 D4 |
+          C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 .  .  .  . |`,
+      },
+      // ベース：三角波で、オクターブを行き来して動く
       {
         wave: 'triangle',
         vol: 0.3,
+        gate: 0.8,
         notes: `
-          C3 .  G3 .  C3 .  G3 .  | A2 .  E3 .  A2 .  E3 .  |
-          F2 .  C3 .  F2 .  C3 .  | G2 .  D3 .  G2 .  B2 .  |
-          C3 .  G3 .  C3 .  G3 .  | A2 .  E3 .  A2 .  E3 .  |
-          D3 .  A2 .  G2 .  B2 .  | C3 .  G2 .  C3 -  -  .  |`,
+          C3 -  .  .  C3 -  G2 -  C3 -  .  .  E3 -  .  . |
+          A2 -  .  .  A2 -  E3 -  A2 -  .  .  C3 -  .  . |
+          F2 -  .  .  F2 -  C3 -  F2 -  .  .  A2 -  .  . |
+          G2 -  .  .  G2 -  D3 -  G2 -  .  .  B2 -  .  . |
+          C3 -  .  .  C3 -  G2 -  C3 -  .  .  E3 -  .  . |
+          A2 -  .  .  A2 -  E3 -  A2 -  .  .  G2 -  .  . |
+          D3 -  .  .  F3 -  .  .  G2 -  .  .  B2 -  .  . |
+          C3 -  .  .  G2 -  .  .  C3 -  .  .  .  .  .  . |
+          F2 -  .  .  C3 -  .  .  F3 -  .  .  C3 -  .  . |
+          G2 -  .  .  D3 -  .  .  G3 -  .  .  D3 -  .  . |
+          E2 -  .  .  B2 -  .  .  E3 -  .  .  B2 -  .  . |
+          G2 -  .  .  .  .  .  .  B2 -  .  .  D3 -  .  . |
+          C3 -  .  .  C3 -  G2 -  C3 -  .  .  E3 -  .  . |
+          A2 -  .  .  A2 -  E3 -  A2 -  .  .  C3 -  .  . |
+          F2 -  .  .  A2 -  .  .  G2 -  .  .  B2 -  .  . |
+          C3 -  .  .  G2 -  .  .  C3 -  -  -  -  -  .  . |`,
       },
+      // 打楽器：B の部分は軽く、区切りの小節で小さな「おかず」
       {
         wave: 'noise',
         vol: 0.05,
         notes: `
-          . x . x . x . x | . x . x . x . x |
-          . x . x . x . x | . x . x . x x x |
-          . x . x . x . x | . x . x . x . x |
-          . x . x . x . x | . x . x . . . . |`,
+          k . x . s . x . k . x k s . x . | k . x . s . x . k . x k s . x . |
+          k . x . s . x . k . x k s . x . | k . x . s . x . k . x k s . x . |
+          k . x . s . x . k . x k s . x . | k . x . s . x . k . x k s . x . |
+          k . x . s . x . k . x k s . x . | k . x . s . x . k . s . s s s s |
+          k . x . x . x . k . x . x . x . | k . x . x . x . k . x . x . x . |
+          k . x . x . x . k . x . x . x . | k . x . x . x . k . x . x . x . |
+          k . x . s . x . k . x k s . x . | k . x . s . x . k . x k s . x . |
+          k . x . s . x . k . x k s . x . | k . x . s . x . k . s . s s s s |`,
       },
     ],
   },
 
-  // 宿屋：ヘ長調、3 拍子のワルツ。静かに落ち着いて
+  // 宿屋：ヘ長調、3 拍子のワルツ。静かに落ち着いて。「ブン・チャッ・チャッ」の伴奏に、やまびこのかかったメロディ
   inn: {
     bpm: 92,
     stepsPerBeat: 2,
     channels: [
       {
-        wave: 'triangle',
-        vol: 0.32,
+        wave: 'square',
+        duty: 0.5,
+        vol: 0.09,
+        vibrato: 22,
+        echo: { steps: 3, vol: 0.3 },
         notes: `
-          A4 -  -  C5 F5 -  | E5 -  -  D5 C5 -  |
-          D5 -  -  F5 A5 -  | G5 -  F5 -  D5 -  |
+          A4 -  -  C5 F5 -  | E5 -  -  D5 C5 - |
+          D5 -  -  F5 A5 -  | G5 -  F5 -  D5 - |
           C5 -  A4 -  C5 F5 | E5 -  G5 -  E5 C5 |
-          D5 -  F5 E5 -  C5 | F5 -  -  -  -  .  |`,
+          D5 -  F5 E5 -  C5 | F5 -  -  -  -  . |`,
       },
       {
         wave: 'square',
-        vol: 0.045,
+        duty: 0.25,
+        vol: 0.04,
+        gate: 0.6,
+        sustain: 0.5,
         notes: `
-          F3 .  A3 .  C4 .  | C3 .  E3 .  G3 .  |
-          D3 .  F3 .  A3 .  | Bb2 . D3 .  F3 .  |
-          F3 .  A3 .  C4 .  | C3 .  E3 .  G3 .  |
-          Bb2 . D3 .  C3 .  | F3 .  C3 .  F3 .  |`,
+          .      .      A3+C4  .      A3+C4  .      | .      .      G3+C4  .      G3+C4  . |
+          .      .      A3+D4  .      A3+D4  .      | .      .      Bb3+D4 .      Bb3+D4 . |
+          .      .      A3+C4  .      A3+C4  .      | .      .      G3+C4  .      G3+C4  . |
+          .      .      Bb3+D4 .      Bb3+D4 .      | .      .      A3+C4  .      .      . |`,
+      },
+      {
+        wave: 'triangle',
+        vol: 0.3,
+        notes: `
+          F2  -   .   .   C3  .   | C3  -   .   .   G2  . |
+          D3  -   .   .   A2  .   | Bb2 -   .   .   F2  . |
+          F2  -   .   .   C3  .   | C3  -   .   .   G2  . |
+          Bb2 -   .   .   F2  .   | F2  -   .   .   .   . |`,
       },
     ],
   },
