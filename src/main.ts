@@ -5,20 +5,21 @@ import './style.css';
 import { playSong, setAudio, unlockAudio } from './audio/bgm';
 import { playSfx } from './audio/sfx';
 import { SCENE_NAMES } from './data/sceneNames';
-import { START_SCENE } from './data/scenes';
+import { isItemId } from './data/items';
+import { HERO, START_SCENE } from './data/scenes';
 import type { Warp } from './data/types';
 import { advanceDialog, choosing, dlg, moveChoice, openDialog, updateDialog } from './logic/dialog';
 import { DIRS, type Dir } from './logic/dir';
-import { move, place } from './logic/entities';
+import { move } from './logic/entities';
 import { examine } from './logic/interact';
 import { menu, menuActivate, menuBack, menuMove, openMenu } from './logic/menu';
-import { progress } from './logic/progress';
+import { progress, resetProgress } from './logic/progress';
 import { saveGame } from './logic/save';
 import { onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
 import { openTitle, title, titleActivate, titleMove, type TitleResult } from './logic/title';
 import { startWarp, updateWarp, warping } from './logic/warp';
-import { enterScene, free, hero, isSceneId, scene, step, wander, warpAt } from './logic/world';
+import { enterScene, hero, isSceneId, scene, solid, step, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
 import { showArea } from './ui/areaBanner';
 import { hideHint, initChoices, renderDialogBox } from './ui/dialogBox';
@@ -186,23 +187,50 @@ function loop(ts: number) {
   requestAnimationFrame(loop);
 }
 
-/* ---------- 開始（作り直しのときは場面と位置を引き継ぐ） ---------- */
+/* ---------- 開始 ---------- */
+
+/**
+ * 開発中、ファイルを保存してページが読み込み直されたときに引き継ぐ状態。
+ * 読み込み直す直前に sessionStorage へ書き、起動したら読んで消す（公開版では使わない）
+ */
+const DEV_SNAPSHOT = 'pixel-town:dev-snapshot';
+
 interface Snapshot {
-  scene?: unknown;
-  x?: number;
-  y?: number;
-  dir?: Dir;
+  scene: unknown;
+  x: number;
+  y: number;
+  dir: Dir;
+  flags: string[];
+  items: unknown[];
 }
 
-function start(d: Snapshot = {}) {
-  const id = isSceneId(d.scene) ? d.scene : START_SCENE;
-  const { x, y } = hero;
-  enterScene(id, x, y, hero.dir);
-  if (Number.isInteger(d.x) && Number.isInteger(d.y) && free(d.x!, d.y!, hero)) place(hero, d.x!, d.y!, hero.dir);
-  else if (id !== START_SCENE) enterScene(START_SCENE, x, y, hero.dir);
-  if (d.dir && DIRS[d.dir]) hero.dir = d.dir;
-  // 作り直しで続きから動かすとき以外は、タイトル画面から
-  if (!isSceneId(d.scene)) openTitle();
+function takeSnapshot(): Snapshot | null {
+  if (!import.meta.env.DEV) return null;
+  try {
+    const raw = sessionStorage.getItem(DEV_SNAPSHOT);
+    sessionStorage.removeItem(DEV_SNAPSHOT);
+    return raw ? (JSON.parse(raw) as Snapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 引き継いだ状態から続ける。使えなければ false */
+function resume(d: Snapshot | null): boolean {
+  if (!d || !isSceneId(d.scene) || !Number.isInteger(d.x) || !Number.isInteger(d.y)) return false;
+  resetProgress(
+    (d.flags ?? []).filter((f) => typeof f === 'string'),
+    (d.items ?? []).filter(isItemId),
+  );
+  enterScene(d.scene, d.x, d.y, DIRS[d.dir] ? d.dir : 'down');
+  // 地図を書き換えて入れない場所になっていたら、始まりの場所へ
+  if (solid(d.x, d.y)) enterScene(START_SCENE, HERO.x, HERO.y, HERO.dir ?? 'down');
+  return true;
+}
+
+function start() {
+  // ふだんはタイトル画面から。開発中に読み込み直したときだけ、その場から続ける
+  if (!resume(takeSnapshot())) openTitle();
   playSong(scene().def.music);
   requestAnimationFrame(loop);
 }
@@ -215,11 +243,18 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
   void import('./debug/debugMenu').then((m) => m.initDebugMenu());
 }
 
-const hot = window.claude?.hot;
-try {
-  hot?.snapshot?.(() => ({ scene: scene().def.id, x: hero.x, y: hero.y, dir: hero.dir }));
-} catch {
-  // 公開先にこの仕組みがなくても動くようにする
-}
-if (hot?.ready) hot.ready(start);
-else start(hot?.data ?? {});
+// 開発中、ファイルの保存でページが読み込み直される直前に、今の状態を書いておく
+import.meta.hot?.on('vite:beforeFullReload', () => {
+  if (title) return;
+  const d: Snapshot = {
+    scene: scene().def.id,
+    x: hero.x,
+    y: hero.y,
+    dir: hero.dir,
+    flags: [...progress.flags],
+    items: [...progress.items],
+  };
+  sessionStorage.setItem(DEV_SNAPSHOT, JSON.stringify(d));
+});
+
+start();

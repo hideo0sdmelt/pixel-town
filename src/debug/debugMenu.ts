@@ -302,6 +302,13 @@ export function initDebugMenu() {
 
   document.body.append(panel, opener);
 
+  // 押したボタンやチェックボックスに入力の的が残ると、Space や Enter でゲーム側も同時に動いてしまうので外す
+  for (const el of [panel, opener]) {
+    el.addEventListener('click', (e) => {
+      if (e.target instanceof HTMLElement && e.target.matches('input, button')) e.target.blur();
+    });
+  }
+
   addEventListener('keydown', (e) => {
     if (e.key !== 'F1') return;
     e.preventDefault();

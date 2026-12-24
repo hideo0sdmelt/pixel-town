@@ -2,7 +2,8 @@
  * タイトル画面の状態。表示は ui/titleView.ts が受け持つ。
  */
 import { openSettingsOnly } from './menu';
-import { hasSave, loadGame, newGame } from './save';
+import type { SceneId } from '../data/types';
+import { hasSave, loadGame, newGame, savedScene } from './save';
 
 export type TitleItem = 'new' | 'continue' | 'settings';
 export const TITLE_ITEMS: TitleItem[] = ['new', 'continue', 'settings'];
@@ -14,6 +15,8 @@ export interface Title {
   cursor: number;
   /** セーブがあるか（なければ「つづきから」は選べない） */
   canContinue: boolean;
+  /** セーブした場面（「つづきから」の横に出す） */
+  savedAt: SceneId | null;
   /** 選べない項目を決定したときの説明（カーソルを動かすと消える） */
   note: string;
 }
@@ -22,7 +25,7 @@ export let title: Title | null = null;
 
 export function openTitle() {
   const canContinue = hasSave();
-  title = { cursor: canContinue ? 1 : 0, canContinue, note: '' };
+  title = { cursor: canContinue ? 1 : 0, canContinue, savedAt: canContinue ? savedScene() : null, note: '' };
 }
 
 /**

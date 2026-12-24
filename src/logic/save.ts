@@ -3,6 +3,7 @@
  * 町の人の位置や、セリフが何番目かは保存しない（読み込むと最初に戻る）。
  */
 import { isItemId } from '../data/items';
+import type { SceneId } from '../data/types';
 import { HERO, START_SCENE } from '../data/scenes';
 import { DIRS, type Dir } from './dir';
 import { progress, resetProgress } from './progress';
@@ -49,6 +50,12 @@ function readSave(): SaveData | null {
 }
 
 export const hasSave = () => !!readSave();
+
+/** セーブした場面（タイトルの「つづきから」に出す）。セーブがないか読めなければ null */
+export function savedScene(): SceneId | null {
+  const d = readSave();
+  return d && isSceneId(d.scene) ? d.scene : null;
+}
 
 /** セーブを消す（デバッグメニューから使う） */
 export function deleteSave() {
