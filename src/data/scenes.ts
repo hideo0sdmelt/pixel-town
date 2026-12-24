@@ -8,4 +8,4 @@ export const SCENES: Record<SceneId, SceneDef> = { town: TOWN, inn: INN };
 /** 始まりの場面 */
 export const START_SCENE: SceneId = 'town';
 
-export const HERO: EntityDef = { x: 11, y: 12, spd: 5, look: human('#6b3d22', '#3b5dc9', '#29366f', '#5d4a3a') };
+export const HERO: EntityDef = { x: 11, y: 18, spd: 5, look: human('#6b3d22', '#3b5dc9', '#29366f', '#5d4a3a') };

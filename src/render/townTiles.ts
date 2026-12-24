@@ -89,6 +89,41 @@ function icon(type: NonNullable<Building['icon']>, x: number, y: number) {
   if (type === 'ham') { R(x + 3, y + 2, 6, 3, '#566c86'); R(x + 3, y + 2, 6, 1, '#94b0c2'); R(x + 7, y + 5, 2, 3, '#8a5a2b'); }
 }
 
+const LEAF = ['#2b6e36', '#3f9a3f', '#7cc95c'];
+
+/** 壁のツタ。両はしの柱から、内側へ少しずつ薄くなる。軒からも少し垂れ下がる */
+function ivy(X: number, Y: number, PW: number, PH: number) {
+  const leaf = (x: number, y: number) => { R(x, y, 2, 2, LEAF[1]); R(x + (rnd(x, y, 72) < 0.5 ? 0 : 1), y, 1, 1, LEAF[2]); R(x + 1, y + 1, 1, 1, LEAF[0]); };
+  for (const [k, sx] of [X + 1, X + PW - 15].entries()) {
+    for (let y = Y + 24; y < Y + PH - 1; y += 2) {
+      const low = (y - Y - 24) / (PH - 24);
+      for (let i = 0; i < 14; i += 2) {
+        const edge = k === 0 ? i : 12 - i;
+        if (rnd(sx + i, y, 70) < 1 - edge * 0.11 + low * 0.35) leaf(sx + i, y);
+      }
+    }
+  }
+  for (let x = X + 10; x < X + PW - 10; x += 3) {
+    const len = (rnd(x, Y, 73) * 5) | 0;
+    for (let j = 0; j < len; j++) R(x, Y + 30 + j, 1, 1, LEAF[(j + ((rnd(x, j, 74) * 2) | 0)) % 3]);
+  }
+}
+
+/** 窓の下の花箱（窓台の代わり） */
+function flowerbox(wx: number, wy: number) {
+  R(wx - 1, wy + 10, 12, 4, K); R(wx, wy + 11, 10, 2, '#a8642c'); R(wx, wy + 11, 10, 1, '#c98a4b');
+  ['#ef7d57', '#e47ab4', '#ffcd75'].forEach((c, i) => { const px = wx + 1 + i * 3; R(px, wy + 9, 2, 1, '#3f9a3f'); R(px, wy + 7, 2, 2, c); });
+}
+
+const VANE = ['..kk....', '.kgk..k.', 'kggk.kgk', '.kgggggk', '..kgggk.', '...kkk..'];
+
+/** 屋根のてっぺんの風見鶏（cx は屋根の真ん中、Y は屋根の上端） */
+function vane(cx: number, Y: number) {
+  R(cx, Y - 12, 1, 11, K);
+  R(cx - 5, Y - 6, 11, 1, K); R(cx - 6, Y - 7, 1, 3, K); R(cx + 5, Y - 7, 2, 1, K); R(cx + 5, Y - 5, 2, 1, K);
+  VANE.forEach((r, j) => { for (let i = 0; i < 8; i++) { const c = r[i]; if (c !== '.') R(cx - 4 + i, Y - 18 + j, 1, 1, c === 'k' ? K : '#ffcd75'); } });
+}
+
 function building(b: Building) {
   const X = b.x * T, Y = b.y * T, PW = b.w * T, PH = b.h * T, [rc, rd, rl] = b.roof;
   R(X + 3, Y + PH - 1, PW - 4, 2, '#3d8a33');
@@ -102,6 +137,7 @@ function building(b: Building) {
     if (i === d) continue;
     const wx = X + i * T + 3, wy = Y + 37;
     R(wx, wy, 10, 11, K); R(wx + 1, wy + 1, 8, 9, '#41a6f6'); R(wx + 1, wy + 1, 3, 3, '#9fe4ff'); R(wx + 5, wy + 1, 1, 9, '#5d3a1e'); R(wx + 1, wy + 5, 8, 1, '#5d3a1e'); R(wx - 1, wy + 11, 12, 2, '#7a4a2a');
+    if (b.flowerbox) flowerbox(wx, wy);
   }
   // 扉
   const dx = b.door * T;
@@ -119,8 +155,10 @@ function building(b: Building) {
     if (r >= 3 && r % 5 === 3) R(X + ins + 1, Y + r, w - 2, 1, rl);
   }
   R(X, Y + rows - 1, PW, 2, rd);
+  if (b.ivy) ivy(X, Y, PW, PH);
   // 煙突
   if (b.chim) { const cx = X + PW - 22; R(cx, Y - 6, 9, 14, K); R(cx + 1, Y - 5, 7, 12, '#a0523a'); R(cx + 1, Y - 1, 7, 1, '#7a3a28'); R(cx + 1, Y + 3, 7, 1, '#7a3a28'); R(cx, Y - 6, 9, 2, '#333c57'); }
+  if (b.vane) vane(X + PW / 2, Y);
 }
 
 const TILES: Record<string, (x: number, y: number) => void> = {

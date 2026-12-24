@@ -103,6 +103,12 @@ export interface Building {
   icon?: 'bed' | 'pot' | 'ham';
   /** 煙突があるか */
   chim?: boolean;
+  /** 壁にツタがはっているか */
+  ivy?: boolean;
+  /** 窓の下に花箱があるか */
+  flowerbox?: boolean;
+  /** 屋根の上に風見鶏があるか */
+  vane?: boolean;
   /** 扉を調べたときのメッセージ（中に入れる建物にはない） */
   msg?: string[];
   /** 窓（壁のいちばん下の段の、扉以外の列）を調べたときのメッセージ */

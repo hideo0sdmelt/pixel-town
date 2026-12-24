@@ -30,7 +30,7 @@ export const INN: SceneDef = {
 
   warps: [
     // 出口
-    { x: 6, y: 9, to: 'town', tx: 5, ty: 6, dir: 'down' },
+    { x: 6, y: 9, to: 'town', tx: 5, ty: 12, dir: 'down' },
   ],
 
   examine: {
