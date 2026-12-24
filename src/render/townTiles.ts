@@ -205,3 +205,29 @@ export function buildTown(s: Scene): HTMLCanvasElement {
   (s.def.buildings ?? []).forEach(building);
   return bg;
 }
+
+/** 建物 1 軒ぶんの絵。人と一緒に、足もとの高さの順で描く */
+export interface Piece {
+  img: HTMLCanvasElement;
+  /** 絵の左上（地図の左上からのピクセル） */
+  x: number;
+  y: number;
+  /** 建物の下端。これより足もとが上にいる人（家の裏にいる人）は、建物に隠れる */
+  foot: number;
+}
+
+/**
+ * 建物を 1 軒ずつ切り出した絵。上のマスにはみ出す煙突や風見鶏も含む。
+ * 背景にも同じ建物が描いてあるので、誰も裏にいなければ見た目は変わらない
+ */
+export function buildTownPieces(s: Scene): Piece[] {
+  sc = s;
+  return (s.def.buildings ?? []).map((b) => {
+    const x = (b.x - 1) * T, y = (b.y - 2) * T;
+    const img = makeCanvas((b.w + 2) * T, (b.h + 2) * T);
+    g = img.getContext('2d')!;
+    g.translate(-x, -y);
+    building(b);
+    return { img, x, y, foot: (b.y + b.h) * T };
+  });
+}

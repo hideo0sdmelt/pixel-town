@@ -4,7 +4,7 @@
 import type { SceneId } from '../data/types';
 import type { Scene } from '../logic/world';
 import { buildInn } from './innTiles';
-import { buildTown } from './townTiles';
+import { buildTown, buildTownPieces, type Piece } from './townTiles';
 
 const BUILDERS = { town: buildTown, inn: buildInn };
 const cache = new Map<SceneId, HTMLCanvasElement>();
@@ -16,4 +16,17 @@ export function backgroundOf(s: Scene): HTMLCanvasElement {
     cache.set(s.def.id, bg);
   }
   return bg;
+}
+
+/** 人と重なる建物の絵（ない場面もある） */
+const PIECE_BUILDERS: Partial<Record<Scene['def']['tileset'], (s: Scene) => Piece[]>> = { town: buildTownPieces };
+const pieceCache = new Map<SceneId, Piece[]>();
+
+export function piecesOf(s: Scene): Piece[] {
+  let p = pieceCache.get(s.def.id);
+  if (!p) {
+    p = PIECE_BUILDERS[s.def.tileset]?.(s) ?? [];
+    pieceCache.set(s.def.id, p);
+  }
+  return p;
 }

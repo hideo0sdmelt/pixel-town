@@ -7,8 +7,9 @@ import { cheats } from '../logic/cheats';
 import { talkTarget } from '../logic/interact';
 import { hasFlag, talkedFlag } from '../logic/progress';
 import { fadeAlpha } from '../logic/warp';
+import type { Entity } from '../logic/entities';
 import { hero, scene } from '../logic/world';
-import { backgroundOf } from './background';
+import { backgroundOf, piecesOf } from './background';
 import { fill } from './canvas';
 import { drawMinimap } from './minimap';
 import { spritesOf } from './sprites';
@@ -91,6 +92,16 @@ function grid(W: number, H: number) {
   ctx.fillText(label, 4, VH - 11);
 }
 
+/** 人を 1 人描く（影と、歩きの絵） */
+function drawEntity(e: Entity) {
+  const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
+  ctx.fillStyle = 'rgba(20,40,20,.28)';
+  ctx.fillRect(x + 4, y + 13, 8, 2);
+  ctx.fillRect(x + 3, y + 14, 10, 1);
+  const f = e.moving ? (e.t < 0.5 ? (e.step % 2 ? 1 : 2) : 0) : 0;
+  ctx.drawImage(spritesOf(e)[e.dir][f], x, y - 2);
+}
+
 /**
  * busy：会話やメニューの最中（吹き出しを出さない）
  * minimap：ミニマップを出すか
@@ -106,16 +117,12 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
 
   pickups(clock);
 
-  // 手前（下）にいる人ほど後に描く
-  const list = s.ents.slice().sort((a, b) => a.py - b.py);
-  for (const e of list) {
-    const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
-    ctx.fillStyle = 'rgba(20,40,20,.28)';
-    ctx.fillRect(x + 4, y + 13, 8, 2);
-    ctx.fillRect(x + 3, y + 14, 10, 1);
-    const f = e.moving ? (e.t < 0.5 ? (e.step % 2 ? 1 : 2) : 0) : 0;
-    ctx.drawImage(spritesOf(e)[e.dir][f], x, y - 2);
-  }
+  // 足もとが下（手前）にあるものほど後に描く。建物の裏にいる人は、建物に隠れる
+  type Item = { foot: number; draw: () => void };
+  const items: Item[] = s.ents.map((e) => ({ foot: e.py + T, draw: () => drawEntity(e) }));
+  for (const p of piecesOf(s)) items.push({ foot: p.foot, draw: () => ctx.drawImage(p.img, p.x - cx, p.y - cy) });
+  items.sort((a, b) => a.foot - b.foot);
+  for (const it of items) it.draw();
 
   if (!busy && !hero.moving) talkBubble(clock);
   if (cheats.grid) grid(s.W, s.H);
