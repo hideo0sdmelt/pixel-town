@@ -117,13 +117,18 @@ function flowerbox(wx: number, wy: number) {
 
 const VANE = ['..kk....', '.kgk..k.', 'kggk.kgk', '.kgggggk', '..kgggk.', '...kkk..'];
 
+/** 風見鶏の柱の高さ。真裏に立った人の頭が矢に隠れないよう、矢が頭より上に来る長さにしてある */
+const POLE = 15;
+
 /** 屋根のてっぺんの風見鶏（cx は屋根の真ん中、Y は屋根の上端） */
 function vane(cx: number, Y: number) {
   // 柱と矢は明るい金属色にして、後ろの木や屋根にまぎれないようにする
   const M = '#e6eef4';
-  R(cx - 1, Y - 10, 3, 10, K); R(cx, Y - 10, 1, 9, M);
-  R(cx - 6, Y - 6, 13, 3, K); R(cx - 5, Y - 5, 11, 1, M); R(cx - 7, Y - 7, 3, 5, K); R(cx - 6, Y - 6, 1, 3, M); R(cx + 5, Y - 6, 2, 1, M); R(cx + 5, Y - 4, 2, 1, M);
-  VANE.forEach((r, j) => { for (let i = 0; i < 8; i++) { const c = r[i]; if (c !== '.') R(cx - 4 + i, Y - 16 + j, 1, 1, c === 'k' ? K : '#ffcd75'); } });
+  R(cx - 1, Y - POLE, 3, POLE, K); R(cx, Y - POLE, 1, POLE - 1, M);
+  // 矢と鶏は、柱の先に合わせて描く
+  const A = Y - POLE + 10;
+  R(cx - 6, A - 6, 13, 3, K); R(cx - 5, A - 5, 11, 1, M); R(cx - 7, A - 7, 3, 5, K); R(cx - 6, A - 6, 1, 3, M); R(cx + 5, A - 6, 2, 1, M); R(cx + 5, A - 4, 2, 1, M);
+  VANE.forEach((r, j) => { for (let i = 0; i < 8; i++) { const c = r[i]; if (c !== '.') R(cx - 4 + i, A - 16 + j, 1, 1, c === 'k' ? K : '#ffcd75'); } });
 }
 
 /**
