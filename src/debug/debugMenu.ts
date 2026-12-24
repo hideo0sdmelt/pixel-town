@@ -18,7 +18,7 @@ import { deleteSave } from '../logic/save';
 import { scriptRunning } from '../logic/script';
 import { title } from '../logic/title';
 import { warping } from '../logic/warp';
-import { enterScene, hero, scene, sceneById } from '../logic/world';
+import { enterScene, hero, scene, sceneById, solidIn } from '../logic/world';
 import { mapImage } from '../render/minimap';
 
 /** ワープ地図の 1 マスの大きさ（ピクセル） */
@@ -122,8 +122,7 @@ const busy = () => !!title || !!dlg || !!menu || warping() || scriptRunning();
 function canStand(id: SceneId, x: number, y: number) {
   if (cheats.noclip) return true;
   const s = sceneById(id);
-  if (s.def.solid.includes(s.map[y][x]) || s.bmap[y][x]) return false;
-  if (s.def.pickups?.some((p) => p.x === x && p.y === y && !hasFlag(p.flag))) return false;
+  if (solidIn(s, x, y)) return false;
   return !s.ents.some((e) => !e.hero && e.x === x && e.y === y);
 }
 

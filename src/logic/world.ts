@@ -57,19 +57,21 @@ export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
 
 export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < current.W && y < current.H;
 
-/** まだ拾われていない、落ちている物 */
-export const pickupAt = (x: number, y: number) =>
-  current.def.pickups?.find((p) => p.x === x && p.y === y && !hasFlag(p.flag));
-
 /** 建物で通れないマスか。いちばん上の段（屋根の上のほう）は、裏に回り込めるように通れる */
-const blockedByBuilding = (x: number, y: number) => {
-  const b = current.bmap[y][x];
+const blockedByBuilding = (s: Scene, x: number, y: number) => {
+  const b = s.bmap[y][x];
   return !!b && y !== b.y;
 };
 
-/** 地形や建物、落ちている物で通れないマスか */
-export const solid = (x: number, y: number) =>
-  !inside(x, y) || current.def.solid.includes(current.map[y][x]) || blockedByBuilding(x, y) || !!pickupAt(x, y);
+/** 場面 s の (x, y) が、地形や建物、落ちている物で通れないマスか（デバッグメニューのワープでも使う） */
+export const solidIn = (s: Scene, x: number, y: number) =>
+  x < 0 || y < 0 || x >= s.W || y >= s.H ||
+  s.def.solid.includes(s.map[y][x]) ||
+  blockedByBuilding(s, x, y) ||
+  !!s.def.pickups?.some((p) => p.x === x && p.y === y && !hasFlag(p.flag));
+
+/** 今の場面で、地形や建物、落ちている物で通れないマスか */
+export const solid = (x: number, y: number) => solidIn(current, x, y);
 
 /** (x, y) にいる、または向かっている自分以外の誰か */
 export const at = (x: number, y: number, self?: Entity) =>

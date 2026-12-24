@@ -8,7 +8,7 @@ import { talkTarget } from '../logic/interact';
 import { hasFlag, talkedFlag } from '../logic/progress';
 import { fadeAlpha } from '../logic/warp';
 import type { Entity } from '../logic/entities';
-import { hero, scene } from '../logic/world';
+import { hero, scene, type Scene } from '../logic/world';
 import { backgroundOf, piecesOf } from './background';
 import { fill } from './canvas';
 import { drawMinimap } from './minimap';
@@ -92,14 +92,36 @@ function grid(W: number, H: number) {
   ctx.fillText(label, 4, VH - 11);
 }
 
+/** 今の歩きの絵 */
+function frameOf(e: Entity) {
+  const f = e.moving ? (e.t < 0.5 ? (e.step % 2 ? 1 : 2) : 0) : 0;
+  return spritesOf(e)[e.dir][f];
+}
+
 /** 人を 1 人描く（影と、歩きの絵） */
 function drawEntity(e: Entity) {
   const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
   ctx.fillStyle = 'rgba(20,40,20,.28)';
   ctx.fillRect(x + 4, y + 13, 8, 2);
   ctx.fillRect(x + 3, y + 14, 10, 1);
-  const f = e.moving ? (e.t < 0.5 ? (e.step % 2 ? 1 : 2) : 0) : 0;
-  ctx.drawImage(spritesOf(e)[e.dir][f], x, y - 2);
+  ctx.drawImage(frameOf(e), x, y - 2);
+}
+
+/** 屋根の向こうからのぞかせる、頭の高さ（絵の上からのピクセル） */
+const HEAD = 9;
+
+/** 建物の裏にいる人は、頭だけ屋根の上に出す（体は建物に隠れたまま） */
+function peekHeads(s: Scene) {
+  for (const b of s.def.buildings ?? []) {
+    const left = b.x * T, right = (b.x + b.w) * T, top = b.y * T, foot = (b.y + b.h) * T;
+    for (const e of s.ents) {
+      const behind = e.py + T < foot && e.py + T > top;
+      const over = e.px + T > left && e.px < right;
+      if (!behind || !over) continue;
+      const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
+      ctx.drawImage(frameOf(e), 0, 0, T, HEAD, x, y - 2, T, HEAD);
+    }
+  }
 }
 
 /**
@@ -123,6 +145,7 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
   for (const p of piecesOf(s)) items.push({ foot: p.foot, draw: () => ctx.drawImage(p.img, p.x - cx, p.y - cy) });
   items.sort((a, b) => a.foot - b.foot);
   for (const it of items) it.draw();
+  peekHeads(s);
 
   if (!busy && !hero.moving) talkBubble(clock);
   if (cheats.grid) grid(s.W, s.H);
