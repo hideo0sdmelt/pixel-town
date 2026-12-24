@@ -9,7 +9,7 @@ import { talkTarget } from '../logic/interact';
 import { hasFlag, talkedFlag } from '../logic/progress';
 import { fadeAlpha } from '../logic/warp';
 import type { Entity } from '../logic/entities';
-import { hero, scene, type Scene } from '../logic/world';
+import { hero, scene } from '../logic/world';
 import { backgroundOf, piecesOf } from './background';
 import { fill } from './canvas';
 import { drawMinimap } from './minimap';
@@ -113,29 +113,6 @@ function drawEntity(e: Entity) {
   ctx.drawImage(frameOf(e), x, y - 2);
 }
 
-/** 屋根の向こうからのぞかせる、頭の高さ（絵の上からのピクセル） */
-const HEAD = 9;
-
-/**
- * 建物の裏にいる人は、頭だけ屋根の上に出す（体は建物に隠れたまま）。
- * 頭を出すのは、いちばん上の段に立ったときの頭の下端（top + HEAD - 2）より上の部分だけ。
- * 2 階建ての家の 2 段目のように奥まで入ると、頭も屋根に隠れる（歩いている途中は少しずつ隠れていく）
- */
-function peekHeads(s: Scene) {
-  for (const b of s.def.buildings ?? []) {
-    const left = b.x * T, right = (b.x + b.w) * T, top = b.y * T, foot = (b.y + b.h) * T;
-    for (const e of s.ents) {
-      const behind = e.py + T < foot && e.py + T > top;
-      const over = e.px + T > left && e.px < right;
-      if (!behind || !over) continue;
-      const py = Math.round(e.py);
-      const h = Math.min(HEAD, top + HEAD - 2 - (py - 2));
-      if (h <= 0) continue;
-      ctx.drawImage(frameOf(e), 0, 0, T, h, Math.round(e.px) - cx, py - cy - 2, T, h);
-    }
-  }
-}
-
 /**
  * busy：会話やメニューの最中（吹き出しを出さない）
  * minimap：ミニマップを出すか
@@ -155,13 +132,12 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
 
   pickups(clock);
 
-  // 足もとが下（手前）にあるものほど後に描く。建物の裏にいる人は、建物に隠れる
+  // 足もとが下（手前）にあるものほど後に描く。建物の裏にいる人は建物に隠れ、低くした屋根（townTiles.ts の ROOF_DROP）の向こうに頭だけが見える
   type Item = { foot: number; draw: () => void };
   const items: Item[] = s.ents.map((e) => ({ foot: e.py + T, draw: () => drawEntity(e) }));
   for (const p of piecesOf(s)) items.push({ foot: p.foot, draw: () => ctx.drawImage(p.img, p.x - cx, p.y - cy) });
   items.sort((a, b) => a.foot - b.foot);
   for (const it of items) it.draw();
-  peekHeads(s);
 
   if (fx.tint) R(0, 0, VW, VH, fx.tint);
   if (!busy && !hero.moving) talkBubble(clock);

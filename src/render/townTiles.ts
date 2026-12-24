@@ -126,6 +126,12 @@ function vane(cx: number, Y: number) {
   VANE.forEach((r, j) => { for (let i = 0; i < 8; i++) { const c = r[i]; if (c !== '.') R(cx - 4 + i, Y - 16 + j, 1, 1, c === 'k' ? K : '#ffcd75'); } });
 }
 
+/**
+ * 屋根のてっぺんを、建物のマスの上端から何ピクセル下げるか。
+ * 裏（いちばん上の段）に立った人の、目から上だけが屋根の向こうに見える高さにしてある
+ */
+const ROOF_DROP = 6;
+
 function building(b: Building) {
   const X = b.x * T, Y = b.y * T, PW = b.w * T, PH = b.h * T, [rc, rd, rl] = b.roof;
   R(X + 3, Y + PH - 1, PW - 4, 2, '#3d8a33');
@@ -151,21 +157,21 @@ function building(b: Building) {
   R(dx + 1, B + 41, 14, DH - 1, K); R(dx + 2, B + 42, 12, DH - 2, '#8a4b22'); R(dx + 5, B + 42, 1, DH - 2, '#6b3a1a'); R(dx + 9, B + 42, 1, DH - 2, '#6b3a1a'); R(dx + 11, B + 53, 2, 2, '#ffcd75');
   if (b.icon) icon(b.icon, dx + 1, B + 31);
   // 屋根
-  const rows = 30;
-  for (let r = -1; r <= rows; r++) { const ins = Math.round(((rows - 1 - Math.max(0, Math.min(rows - 1, r))) * 7) / (rows - 1)); R(X + ins - 1, Y + r, PW - 2 * ins + 2, 1, K); }
+  const RY = Y + ROOF_DROP, rows = 30 - ROOF_DROP;
+  for (let r = -1; r <= rows; r++) { const ins = Math.round(((rows - 1 - Math.max(0, Math.min(rows - 1, r))) * 7) / (rows - 1)); R(X + ins - 1, RY + r, PW - 2 * ins + 2, 1, K); }
   for (let r = 0; r < rows; r++) {
     const ins = Math.round(((rows - 1 - r) * 7) / (rows - 1));
     const w = PW - 2 * ins;
-    R(X + ins, Y + r, w, 1, r < 3 ? rd : rc);
-    if (r >= 3 && r % 5 === 2) R(X + ins, Y + r, w, 1, rd);
-    if (r >= 3 && r % 5 !== 2) { const off = (Math.floor((r - 3) / 5) % 2) * 4; for (let i = X + ins + off; i < X + ins + w; i += 8) R(i, Y + r, 1, 1, rd); }
-    if (r >= 3 && r % 5 === 3) R(X + ins + 1, Y + r, w - 2, 1, rl);
+    R(X + ins, RY + r, w, 1, r < 3 ? rd : rc);
+    if (r >= 3 && r % 5 === 2) R(X + ins, RY + r, w, 1, rd);
+    if (r >= 3 && r % 5 !== 2) { const off = (Math.floor((r - 3) / 5) % 2) * 4; for (let i = X + ins + off; i < X + ins + w; i += 8) R(i, RY + r, 1, 1, rd); }
+    if (r >= 3 && r % 5 === 3) R(X + ins + 1, RY + r, w - 2, 1, rl);
   }
-  R(X, Y + rows - 1, PW, 2, rd);
+  R(X, RY + rows - 1, PW, 2, rd);
   if (b.ivy) ivy(X, Y, PW, PH);
   // 煙突
-  if (b.chim) { const cx = X + PW - 22; R(cx, Y - 6, 9, 14, K); R(cx + 1, Y - 5, 7, 12, '#a0523a'); R(cx + 1, Y - 1, 7, 1, '#7a3a28'); R(cx + 1, Y + 3, 7, 1, '#7a3a28'); R(cx, Y - 6, 9, 2, '#333c57'); }
-  if (b.vane) vane(X + PW / 2, Y);
+  if (b.chim) { const cx = X + PW - 22; R(cx, RY - 6, 9, 14, K); R(cx + 1, RY - 5, 7, 12, '#a0523a'); R(cx + 1, RY - 1, 7, 1, '#7a3a28'); R(cx + 1, RY + 3, 7, 1, '#7a3a28'); R(cx, RY - 6, 9, 2, '#333c57'); }
+  if (b.vane) vane(X + PW / 2, RY);
 }
 
 const isWater = (x: number, y: number) =>
