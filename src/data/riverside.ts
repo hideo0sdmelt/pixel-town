@@ -38,8 +38,8 @@ export const RIVERSIDE: SceneDef = {
   ],
 
   warps: [
-    // 町へ戻る道
-    { x: 15, y: 6, to: 'town', tx: 1, ty: 6, dir: 'right' },
+    // 町へ戻る道。地図の右端からさらに東へ出ようとすると移る
+    { x: 16, y: 6, to: 'town', tx: 0, ty: 12, dir: 'right' },
   ],
 
   spots: {

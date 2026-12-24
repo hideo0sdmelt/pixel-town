@@ -31,7 +31,9 @@ export function mapImage(s: Scene, px = PX): HTMLCanvasElement {
       fill(g, x * px, y * px, px, px, b ? b.roof[0] : (colors[s.map[y][x]] ?? '#5fb34a'));
     }
   }
-  for (const w of s.def.warps) fill(g, w.x * px, w.y * px, px, px, '#ffe36e');
+  // 地図の外にある入口（道の先へ出る所）は、いちばん近い端のマスに印をつける
+  const clamp = (v: number, max: number) => Math.max(0, Math.min(max - 1, v));
+  for (const w of s.def.warps) fill(g, clamp(w.x, s.W) * px, clamp(w.y, s.H) * px, px, px, '#ffe36e');
   return c;
 }
 
