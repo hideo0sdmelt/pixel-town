@@ -1,6 +1,13 @@
 /*
  * BGM の楽譜。音は audio/bgm.ts が Web Audio で鳴らす。
  *
+ * どの曲をどこで流すか（場面の曲は各場面データの music で選ぶ。変えたらここも直す）
+ *   title … タイトル画面（main.ts の start で流す）
+ *   town  … 町（town.ts）、川べり（riverside.ts）
+ *   inn   … 宿屋（inn.ts）、風見鶏の家 1 階・2 階（vaneHouse.ts）
+ *   cave  … 洞窟（cave.ts）
+ * 環境音（川のせせらぎなど）は曲とは別に、data/ambience.ts で場面ごとに選ぶ。
+ *
  * 書き方：1 つの記号が 1 ステップ（stepsPerBeat で 1 拍を何ステップに分けるか決める）
  *   C4, F#3, Bb2 … その高さの音を鳴らし始める
  *   -             … 前の音を伸ばす
