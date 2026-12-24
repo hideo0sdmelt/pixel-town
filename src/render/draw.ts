@@ -110,7 +110,11 @@ function drawEntity(e: Entity) {
 /** 屋根の向こうからのぞかせる、頭の高さ（絵の上からのピクセル） */
 const HEAD = 9;
 
-/** 建物の裏にいる人は、頭だけ屋根の上に出す（体は建物に隠れたまま） */
+/**
+ * 建物の裏にいる人は、頭だけ屋根の上に出す（体は建物に隠れたまま）。
+ * 頭を出すのは、いちばん上の段に立ったときの頭の下端（top + HEAD - 2）より上の部分だけ。
+ * 2 階建ての家の 2 段目のように奥まで入ると、頭も屋根に隠れる（歩いている途中は少しずつ隠れていく）
+ */
 function peekHeads(s: Scene) {
   for (const b of s.def.buildings ?? []) {
     const left = b.x * T, right = (b.x + b.w) * T, top = b.y * T, foot = (b.y + b.h) * T;
@@ -118,8 +122,10 @@ function peekHeads(s: Scene) {
       const behind = e.py + T < foot && e.py + T > top;
       const over = e.px + T > left && e.px < right;
       if (!behind || !over) continue;
-      const x = Math.round(e.px) - cx, y = Math.round(e.py) - cy;
-      ctx.drawImage(frameOf(e), 0, 0, T, HEAD, x, y - 2, T, HEAD);
+      const py = Math.round(e.py);
+      const h = Math.min(HEAD, top + HEAD - 2 - (py - 2));
+      if (h <= 0) continue;
+      ctx.drawImage(frameOf(e), 0, 0, T, h, Math.round(e.px) - cx, py - cy - 2, T, h);
     }
   }
 }

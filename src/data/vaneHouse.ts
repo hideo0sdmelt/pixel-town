@@ -29,7 +29,7 @@ export const VANE_HOUSE_1F: SceneDef = {
 
   warps: [
     // 出口
-    { x: 5, y: 8, to: 'town', tx: 19, ty: 6, dir: 'down' },
+    { x: 5, y: 8, to: 'town', tx: 19, ty: 7, dir: 'down' },
     // 2 階へ
     { x: 9, y: 1, to: 'vaneHouse2f', tx: 9, ty: 2, dir: 'down' },
   ],
