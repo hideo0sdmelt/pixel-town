@@ -11,7 +11,7 @@ const R = (x: number, y: number, w: number, h: number, c: string) => fill(g, x, 
 
 /** 地図の外は壁として扱う */
 const ch = (x: number, y: number) => (x >= 0 && y >= 0 && x < sc.W && y < sc.H ? sc.map[y][x] : 'X');
-const isWall = (c: string) => 'XwvFoh'.includes(c);
+const isWall = (c: string) => 'XwvFohU'.includes(c);
 const isRug = (c: string) => c === 'r' || c === 't';
 
 function floor(x: number, y: number) {
@@ -130,24 +130,101 @@ function exitMat(x: number, y: number) {
   R(X, Y + 12, T, 4, '#2b2d42');
 }
 
-/** 上り階段（壁の段に、奥へ上っていく段々） */
-function stairsUp(x: number, y: number) {
-  const X = x * T, Y = y * T;
-  R(X, Y, T, T, '#2b2d42');
-  R(X, Y, 2, T, '#7a4a2a'); R(X + 14, Y, 2, T, '#7a4a2a');
-  const step = ['#8a5a2b', '#a46e42', '#c08552', '#d49a63'];
-  for (let i = 0; i < 4; i++) { const sy = Y + 1 + i * 4; R(X + 2, sy, 12, 4, step[i]); R(X + 2, sy, 12, 1, '#e0b07a'); }
+/* ---- 階段。何マスかにまたがるので、ほかのマスを描き終えてから上に重ねる ---- */
+
+const WOOD = '#7a4a2a', WOOD_L = '#9a6236', WOOD_D = '#4a2e14';
+const SLAB = '#5d3a1e', SLAB_D = '#3a2414', LIP = '#e0a866';
+
+/** 2 色を t（0〜1）で混ぜる */
+function mix(a: string, b: string, t: number) {
+  const p = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+  const [A, B] = [p(a), p(b)];
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
-/** 下り階段（壁の段に、手すりと、下へ続く暗い段々） */
+/** 縦の手すり（上から見た細い板） */
+function railV(x: number, y: number, h: number) {
+  R(x, y, 3, h, WOOD);
+  R(x + 1, y, 1, h, WOOD_L);
+  for (let py = y + 3; py < y + h - 1; py += 6) R(x, py, 3, 1, WOOD_D);
+}
+
+/** 親柱（手すりの端の太い柱） */
+function post(x: number, y: number, h: number) {
+  R(x - 1, y - 1, 5, h + 2, K);
+  R(x, y, 3, h, WOOD);
+  R(x, y, 1, h, WOOD_L);
+  R(x - 1, y - 2, 5, 2, WOOD_L);
+}
+
+/** 縦に続く記号 c の、(x, y) から下の段数 */
+const runDown = (x: number, y: number, c: string) => { let n = 0; while (ch(x, y + n) === c) n++; return n; };
+
+/**
+ * 上り階段。U（壁の段の暗い口）の下に u（床の上の段）が続く。
+ * 段は奥へ上っていき、上の段ほど天井の影で暗くなって口に吸いこまれる。横が壁でなければ手すりをつける
+ */
+function stairsUp(x: number, y: number) {
+  const n = runDown(x, y + 1, 'u');
+  const X = x * T, Y = y * T, bottom = (y + 1 + n) * T;
+  const lf = !isWall(ch(x - 1, y + 1)), rt = !isWall(ch(x + 1, y + 1));
+  const x0 = X + (lf ? 3 : 0), w = T - (lf ? 3 : 0) - (rt ? 3 : 0);
+  // 壁の段の口
+  R(X, Y, T, T, K);
+  R(X, Y, T, 2, WOOD);
+  // 段々
+  const steps = 3 * (n + 1), top = Y + 2, sh = (bottom - top) / steps;
+  for (let i = 0; i < steps; i++) {
+    const sy = Math.round(bottom - (i + 1) * sh), hh = Math.round(bottom - i * sh) - sy;
+    const t = Math.max(0, (i / (steps - 1) - 0.35) / 0.65) * 0.9;
+    R(x0, sy, w, hh, mix('#d49a63', K, t));
+    R(x0, sy, w, 1, mix('#e0b07a', K, t));
+    R(x0, sy + hh - 2, w, 2, mix('#8a5a2b', K, t));
+  }
+  // 手すりと、下の端の親柱
+  if (lf) { railV(X, top, bottom - top); post(X, bottom - 10, 9); }
+  if (rt) { railV(X + 13, top, bottom - top); post(X + 13, bottom - 10, 9); }
+  // 段の下の床に落ちる影
+  R(X, bottom, T, 1, '#8f5e36');
+}
+
+/**
+ * 下り階段。D が縦に続くところが床にあいた黒い穴になる。
+ * 奥と左右のふちに床の切り口（厚み）、まわりに明るい角の線。段は手前の 3 段だけ見えて、奥はまっ暗
+ */
 function stairsDown(x: number, y: number) {
-  const X = x * T, Y = y * T;
-  R(X, Y, T, T, '#1a1c2c');
-  const step = ['#c08552', '#8a5a2b', '#5d3a1e', '#3a2414'];
-  for (let i = 0; i < 4; i++) { const sy = Y + 2 + i * 3; R(X + 2, sy, 12, 3, step[i]); R(X + 2, sy, 12, 1, i === 0 ? '#e0b07a' : '#7a4a2a'); }
-  R(X, Y, 2, T, '#7a4a2a'); R(X + 14, Y, 2, T, '#7a4a2a'); R(X + 2, Y, 12, 2, '#7a4a2a');
-  R(X + 2, Y + 2, 1, 12, '#e0b07a');
-  R(X, Y + 14, T, 2, '#c08552');
+  const n = runDown(x, y, 'D');
+  const X = x * T, Y = y * T, h = n * T;
+  const lf = !isWall(ch(x - 1, y)), rt = !isWall(ch(x + 1, y));
+  const x0 = X + (lf ? 3 : 0), w = T - (lf ? 3 : 0) - (rt ? 3 : 0);
+  R(x0, Y, w, h, K);
+  // ふちの切り口（奥と、手すりのある横）
+  R(x0, Y, w, 4, SLAB); R(x0, Y + 3, w, 1, SLAB_D);
+  if (lf) { R(x0, Y, 2, h, SLAB); R(x0 + 1, Y, 1, h, SLAB_D); }
+  if (rt) { R(x0 + w - 2, Y, 2, h, SLAB); R(x0 + w - 2, Y, 1, h, SLAB_D); }
+  // 手前の 3 段
+  const sx = x0 + (lf ? 2 : 0), sw = w - (lf ? 2 : 0) - (rt ? 2 : 0);
+  for (let i = 0; i < 3; i++) {
+    const sy = Y + h - (i + 1) * 5, t = 0.15 + (i / 3) * 0.6;
+    R(sx, sy, sw, 4, mix('#d49a63', K, t));
+    R(sx, sy, sw, 1, mix('#e0b07a', K, t));
+  }
+  // 穴のまわりの明るい角
+  R(x0, Y - 1, w, 1, LIP);
+  if (lf) R(x0 - 1, Y, 1, h, LIP);
+  if (rt) R(x0 + w, Y, 1, h, LIP);
+  // 手すりと、手前の端の親柱
+  if (lf) { railV(X, Y - 2, h + 2); post(X, Y + h - 6, 6); }
+  if (rt) { railV(X + 13, Y - 2, h + 2); post(X + 13, Y + h - 6, 6); }
+}
+
+/** 何マスかにまたがる物を、いちばん上のマスから重ねて描く */
+function overlays() {
+  for (let y = 0; y < sc.H; y++) for (let x = 0; x < sc.W; x++) {
+    const c = ch(x, y);
+    if (c === 'U') stairsUp(x, y);
+    else if (c === 'D' && ch(x, y - 1) !== 'D') stairsDown(x, y);
+  }
 }
 
 /** かまど（壁ぎわの石のかまど。上に鍋） */
@@ -172,8 +249,7 @@ function shelf(x: number, y: number) {
 }
 
 const TILES: Record<string, (x: number, y: number) => void> = {
-  U: stairsUp,
-  D: stairsDown,
+  U: wallFace,
   o: stove,
   h: shelf,
   X: wallTop,
@@ -194,5 +270,6 @@ export function buildInn(s: Scene): HTMLCanvasElement {
   const bg = makeCanvas(s.W * T, s.H * T);
   g = bg.getContext('2d')!;
   for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) (TILES[s.map[y][x]] ?? floor)(x, y);
+  overlays();
   return bg;
 }

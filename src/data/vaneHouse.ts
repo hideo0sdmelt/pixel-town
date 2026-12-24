@@ -3,8 +3,9 @@
  * 宿屋の中と同じ絵の組を使う。
  *
  * 地図の記号（宿屋の中と同じもの以外）
- *   U 上り階段（壁の段にある。向かって歩くと 2 階へ）
- *   D 下り階段（壁の段にある。向かって歩くと 1 階へ）
+ *   U 上り階段の上の端（壁の段にあいた口。段を上りきって向かうと 2 階へ）
+ *   u 上り階段の段（床の上。上下にしか出入りできない）
+ *   D 下り階段（床にあいた穴。手前から向かうと 1 階へ）
  *   o かまど    h 本棚
  */
 import type { SceneDef } from './types';
@@ -16,9 +17,9 @@ export const VANE_HOUSE_1F: SceneDef = {
   music: 'inn',
   map: [
     'XXXXXXXXXXXX',
-    'XwvwowwvwUwX',
-    'X..........X',
-    'X..........X',
+    'XwvwowwvwwUX',
+    'X.........uX',
+    'X.........uX',
     'X.rrr......X',
     'X.rtr....p.X',
     'X.rrr......X',
@@ -26,12 +27,13 @@ export const VANE_HOUSE_1F: SceneDef = {
     'XXXXXmXXXXXX',
   ],
   solid: 'XwvoUtpm',
+  upDownOnly: 'u',
 
   warps: [
     // 出口
     { x: 5, y: 8, to: 'town', tx: 19, ty: 7, dir: 'down' },
     // 2 階へ
-    { x: 9, y: 1, to: 'vaneHouse2f', tx: 9, ty: 2, dir: 'down' },
+    { x: 10, y: 1, from: 'up', to: 'vaneHouse2f', tx: 10, ty: 4, dir: 'down' },
   ],
 
   examine: {
@@ -40,6 +42,7 @@ export const VANE_HOUSE_1F: SceneDef = {
     p: ['大きな鉢植えだ。葉がつやつやしている。'],
     v: ['窓の外に、町の通りが見える。'],
     U: ['2 階へ続く階段だ。'],
+    u: ['2 階へ続く階段だ。'],
   },
 
   npcs: [],
@@ -52,9 +55,9 @@ export const VANE_HOUSE_2F: SceneDef = {
   music: 'inn',
   map: [
     'XXXXXXXXXXXX',
-    'XwvwhhwvwDwX',
-    'X.Q.Q......X',
-    'X.q.q......X',
+    'XwvwhhwvwwwX',
+    'X.Q.Q.....DX',
+    'X.q.q.....DX',
     'X..........X',
     'X......rrr.X',
     'Xp.....rrr.X',
@@ -64,7 +67,7 @@ export const VANE_HOUSE_2F: SceneDef = {
 
   warps: [
     // 1 階へ
-    { x: 9, y: 1, to: 'vaneHouse1f', tx: 9, ty: 2, dir: 'down' },
+    { x: 10, y: 3, from: 'up', to: 'vaneHouse1f', tx: 10, ty: 4, dir: 'down' },
   ],
 
   examine: {

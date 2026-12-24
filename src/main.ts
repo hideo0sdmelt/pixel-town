@@ -88,7 +88,7 @@ function action() {
     return;
   }
   if (scriptRunning() || hero.moving) return;
-  const w = warpAt(...front());
+  const w = warpAt(...front(), hero.dir);
   if (w) {
     hideHint();
     enterWarp(w);
@@ -180,7 +180,7 @@ function loop(ts: number) {
     if (d) {
       // 入口は先に確かめる（壁抜け中でも扉に入れるように）
       hero.dir = d;
-      const w = warpAt(...front());
+      const w = warpAt(...front(), hero.dir);
       if (w) enterWarp(w);
       else if (step(hero, d)) hideHint();
       else playSfx('bump');

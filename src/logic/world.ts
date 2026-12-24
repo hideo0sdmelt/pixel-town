@@ -82,8 +82,12 @@ export const at = (x: number, y: number, self?: Entity) =>
 
 export const free = (x: number, y: number, self?: Entity) => !solid(x, y) && !at(x, y, self);
 
-/** そのマスに入ると別の場面へ移るなら、その行き先 */
-export const warpAt = (x: number, y: number): Warp | undefined => current.def.warps.find((w) => w.x === x && w.y === y);
+/** d の向きに進んでそのマスに入ると別の場面へ移るなら、その行き先 */
+export const warpAt = (x: number, y: number, d: Dir): Warp | undefined =>
+  current.def.warps.find((w) => w.x === x && w.y === y && (!w.from || w.from === d));
+
+/** 上下にしか出入りできないマスか */
+const upDownOnly = (x: number, y: number) => inside(x, y) && !!current.def.upDownOnly?.includes(current.map[y][x]);
 
 /** d の向きへ 1 マス歩き出す。歩けなければ false */
 export function step(e: Entity, d: Dir): boolean {
@@ -93,6 +97,7 @@ export function step(e: Entity, d: Dir): boolean {
   const ny = e.y + dy;
   const ghost = e.hero && cheats.noclip;
   if (ghost ? !inside(nx, ny) : !free(nx, ny, e)) return false;
+  if (!ghost && dx && (upDownOnly(e.x, e.y) || upDownOnly(nx, ny))) return false;
   e.tx = nx;
   e.ty = ny;
   e.moving = true;

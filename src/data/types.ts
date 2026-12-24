@@ -128,6 +128,8 @@ export interface Warp {
   tx: number;
   ty: number;
   dir: Dir;
+  /** この向きに進もうとしたときだけ移る（階段を手すりの横から使えないように）。書かなければどの向きからでも */
+  from?: Dir;
 }
 
 export interface SceneDef {
@@ -140,6 +142,8 @@ export interface SceneDef {
   buildings?: Building[];
   /** 通れない記号 */
   solid: string;
+  /** 上下にしか出入りできない記号（手すりのある階段の段など） */
+  upDownOnly?: string;
   /** その向こうにいる人に話しかけられる記号（カウンターなど） */
   talkOver?: string;
   /** 看板の文字（"x,y" ごと） */
