@@ -1,9 +1,10 @@
 import { INN } from './inn';
 import { human } from './looks';
+import { RIVERSIDE } from './riverside';
 import { TOWN } from './town';
 import type { EntityDef, SceneDef, SceneId } from './types';
 
-export const SCENES: Record<SceneId, SceneDef> = { town: TOWN, inn: INN };
+export const SCENES: Record<SceneId, SceneDef> = { town: TOWN, inn: INN, riverside: RIVERSIDE };
 
 /** 始まりの場面 */
 export const START_SCENE: SceneId = 'town';

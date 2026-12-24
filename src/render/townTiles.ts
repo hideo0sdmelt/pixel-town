@@ -161,7 +161,32 @@ function building(b: Building) {
   if (b.vane) vane(X + PW / 2, Y);
 }
 
+const isWater = (x: number, y: number) =>
+  x < 0 || y < 0 || x >= sc.W || y >= sc.H || sc.map[y][x] === '~' || sc.map[y][x] === 'k';
+
+/** 川。岸に接する側は、土と濃い水の縁どりをつける */
+function water(x: number, y: number) {
+  const X = x * T, Y = y * T;
+  R(X, Y, T, T, '#41a6f6');
+  for (let i = 0; i < 3; i++) { const px = X + ((rnd(x, y, i + 80) * 11) | 0), py = Y + 2 + i * 5 + ((rnd(x, y, i + 83) * 2) | 0); R(px, py, 4, 1, '#2f7fcf'); R(px + 1, py - 1, 2, 1, '#9fe4ff'); }
+  if (!isWater(x - 1, y)) { R(X, Y, 2, T, '#8a6a3a'); R(X + 2, Y, 1, T, '#2f7fcf'); }
+  if (!isWater(x + 1, y)) { R(X + 14, Y, 2, T, '#8a6a3a'); R(X + 13, Y, 1, T, '#2f7fcf'); }
+  if (!isWater(x, y - 1)) { R(X, Y, T, 2, '#8a6a3a'); R(X, Y + 2, T, 1, '#2f7fcf'); }
+  if (!isWater(x, y + 1)) { R(X, Y + 14, T, 2, '#8a6a3a'); R(X, Y + 13, T, 1, '#2f7fcf'); }
+}
+
+/** 桟橋。川の上に板を渡してある */
+function dock(x: number, y: number) {
+  water(x, y);
+  const X = x * T, Y = y * T;
+  R(X, Y + 2, T, 12, K);
+  for (let i = 0; i < 4; i++) { R(X + i * 4, Y + 3, 3, 10, '#c98a4b'); R(X + i * 4, Y + 3, 3, 1, '#e0a866'); R(X + i * 4 + 3, Y + 3, 1, 10, '#6b4420'); }
+  if (isWater(x - 1, y) && sc.map[y][x - 1] !== 'k') { R(X, Y + 13, 2, 3, '#5d3a1e'); R(X, Y, 2, 3, '#5d3a1e'); }
+}
+
 const TILES: Record<string, (x: number, y: number) => void> = {
+  '~': water,
+  k: dock,
   '=': path,
   W: path,
   T: tree,

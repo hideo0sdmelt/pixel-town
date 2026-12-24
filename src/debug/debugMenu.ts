@@ -24,7 +24,7 @@ import { mapImage } from '../render/minimap';
 /** ワープ地図の 1 マスの大きさ（ピクセル） */
 const MAP_PX = 8;
 
-const SCENE_LABELS: Record<SceneId, string> = { town: '町', inn: '宿屋の中' };
+const SCENE_LABELS: Record<SceneId, string> = { town: '町', inn: '宿屋の中', riverside: '川べり' };
 const DIR_LABELS = { up: '上', down: '下', left: '左', right: '右' } as const;
 
 type Page = 'warp' | 'flags' | 'items' | 'tools';
