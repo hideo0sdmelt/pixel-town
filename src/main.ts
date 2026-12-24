@@ -36,8 +36,12 @@ function enterWarp(w: Warp) {
   startWarp(w);
 }
 
-/** タイトルで選んだあと：場面の曲に切り替える */
-function afterTitle() {
+/** タイトルで決定したあと：始まったら場面の曲に切り替え、選べない項目ならぶつかる音 */
+function afterTitle(started: boolean) {
+  if (!started) {
+    playSfx('bump');
+    return;
+  }
   playSfx('ok');
   playSong(scene().def.music);
 }
@@ -46,8 +50,7 @@ function afterTitle() {
 function action() {
   if (warping()) return;
   if (title) {
-    titleActivate();
-    afterTitle();
+    afterTitle(titleActivate());
     return;
   }
   if (menu) {

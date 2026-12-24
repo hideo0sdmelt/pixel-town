@@ -28,6 +28,7 @@
       <h2>風見の町</h2>
       <p class="sub">KAZAMI TOWN</p>
       <ul id="titleList" class="pick"></ul>
+      <p id="titleNote" aria-live="polite"></p>
     </div>
   </div>
   <div class="pad">
@@ -48,7 +49,12 @@
   </div>
   <div class="sys"><button id="menuBtn" aria-label="メニュー">MENU</button></div>
 </div>
-<p class="keys">キーボードでは、矢印キーか WASD で歩き、Shift を押しながらでダッシュ、Space・Enter・Z で話す・調べる、X・Esc でメニュー</p>
+<dl class="keys" aria-label="キーボードの操作">
+  <div><dt>歩く</dt><dd><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> か <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd></div>
+  <div><dt>ダッシュ</dt><dd><kbd>Shift</kbd> を押しながら歩く</dd></div>
+  <div><dt>話す・調べる・決める</dt><dd><kbd>Space</kbd><kbd>Enter</kbd><kbd>Z</kbd></dd></div>
+  <div><dt>メニュー・もどる</dt><dd><kbd>X</kbd><kbd>Esc</kbd></dd></div>
+</dl>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>
