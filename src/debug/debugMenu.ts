@@ -6,7 +6,9 @@
  * ゲーム本体はこのファイルを知らないので、丸ごと消しても動く。
  */
 import './debug.css';
+import { setAmbience } from '../audio/ambience';
 import { playSong } from '../audio/bgm';
+import { AMBIENCE } from '../data/ambience';
 import { ITEMS } from '../data/items';
 import { SCENE_NAMES } from '../data/sceneNames';
 import { SCENES } from '../data/scenes';
@@ -131,7 +133,10 @@ function warpTo(id: SceneId, x: number, y: number) {
   if (!canStand(id, x, y)) return say(`${x},${y} は通れないマスです。「便利」で壁抜けをオンにすると行けます。`);
   const changed = scene().def.id !== id;
   enterScene(id, x, y, hero.dir);
-  if (changed) playSong(sceneById(id).def.music);
+  if (changed) {
+    playSong(sceneById(id).def.music);
+    setAmbience(AMBIENCE[id] ?? null);
+  }
   say(`${SCENE_NAMES[id]} の ${x},${y} へワープしました。`);
 }
 

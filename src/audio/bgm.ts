@@ -269,3 +269,9 @@ export function sfxOut(): { ac: AudioContext; out: GainNode; noise: AudioBuffer 
   if (!ac || !seOn || ac.state !== 'running') return null;
   return { ac, out: seBus, noise };
 }
+
+/** 環境音（川の音など）を鳴らす先。効果音のオン・オフに従う。音がまだ出せなければ null */
+export function ambienceOut(): { ac: AudioContext; out: GainNode } | null {
+  if (!ac) return null;
+  return { ac, out: seBus };
+}

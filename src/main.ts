@@ -2,8 +2,10 @@
  * 起動とゲームループ。各層をつなぐだけで、中身はそれぞれのファイルにある。
  */
 import './style.css';
+import { setAmbience, syncAmbience } from './audio/ambience';
 import { playSong, setAudio, unlockAudio } from './audio/bgm';
 import { playSfx } from './audio/sfx';
+import { AMBIENCE } from './data/ambience';
 import { SCENE_NAMES } from './data/sceneNames';
 import { isItemId } from './data/items';
 import { HERO, START_SCENE } from './data/scenes';
@@ -25,9 +27,23 @@ import { showArea } from './ui/areaBanner';
 import { hideHint, initChoices, renderDialogBox } from './ui/dialogBox';
 import { clearTap, dashing, initInput, nextDir } from './ui/input';
 import { initMenuView, renderMenu } from './ui/menuView';
+import { initScreenScale } from './ui/screenScale';
 import { initTitleView, renderTitle } from './ui/titleView';
 
 initRenderer(document.getElementById('cv') as HTMLCanvasElement);
+initScreenScale();
+
+/** 今の場面の曲と環境音に切り替える */
+function sceneAudio() {
+  playSong(scene().def.music);
+  setAmbience(AMBIENCE[scene().def.id] ?? null);
+}
+
+/** 最初の操作で音を出せるようにする */
+function onGesture() {
+  unlockAudio();
+  syncAmbience();
+}
 
 /** 主人公の目の前のマス */
 function front(): [number, number] {
@@ -48,7 +64,7 @@ function afterTitle(r: TitleResult) {
   }
   playSfx('ok');
   if (r === 'started') {
-    playSong(scene().def.music);
+    sceneAudio();
     showArea(SCENE_NAMES[scene().def.id]);
   }
 }
@@ -108,7 +124,7 @@ function onDirPress(d: Dir) {
   }
 }
 
-initInput({ onAction: action, onMenu: toggleMenu, onDirPress, onGesture: unlockAudio });
+initInput({ onAction: action, onMenu: toggleMenu, onDirPress, onGesture });
 initMenuView(playSfx);
 initTitleView(afterTitle);
 initChoices((i) => {
@@ -151,7 +167,7 @@ function loop(ts: number) {
   updateScript(dt);
   if (updateWarp(dt)) {
     // 場面を移ったら、曲を切り替え、場所の名前を出し、自動でセーブする
-    playSong(scene().def.music);
+    sceneAudio();
     showArea(SCENE_NAMES[scene().def.id]);
     saveGame();
   }
@@ -231,7 +247,7 @@ function resume(d: Snapshot | null): boolean {
 function start() {
   // ふだんはタイトル画面から。開発中に読み込み直したときだけ、その場から続ける
   if (!resume(takeSnapshot())) openTitle();
-  playSong(scene().def.music);
+  sceneAudio();
   requestAnimationFrame(loop);
 }
 
