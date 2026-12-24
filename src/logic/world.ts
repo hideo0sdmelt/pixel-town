@@ -105,10 +105,13 @@ export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
 
 export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < current.W && y < current.H;
 
-/** 建物で通れないマスか。いちばん上の段だけは、裏に回り込めるように通れる */
+/** 建物の壁として通れない段の数（下から数える）。これより上の段は、裏に回り込めるように通れる */
+const WALL_ROWS = 3;
+
+/** 建物で通れないマスか。下の WALL_ROWS 段だけが壁（高さ 4 の家は上 1 段、2 階建ての高さ 5 の家は上 2 段が通れる） */
 const blockedByBuilding = (s: Scene, x: number, y: number) => {
   const b = s.bmap[y][x];
-  return !!b && y > b.y;
+  return !!b && y >= b.y + b.h - WALL_ROWS;
 };
 
 /** 場面 s の (x, y) が、地形や建物、落ちている物で通れないマスか（デバッグメニューのワープでも使う） */
