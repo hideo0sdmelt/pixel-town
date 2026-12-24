@@ -9,4 +9,5 @@ export const SCENE_NAMES: Record<SceneId, string> = {
   riverside: '川べり',
   vaneHouse1f: '風見鶏の家 1 階',
   vaneHouse2f: '風見鶏の家 2 階',
+  cave: '峠ぬけトンネル（工事中）',
 };

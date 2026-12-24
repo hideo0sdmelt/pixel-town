@@ -3,6 +3,7 @@
  *
  * 地図の記号（町と同じ絵の組。町にない記号だけ）
  *   ~ 川      k 桟橋（上を歩ける）
+ *   C 岩山    E 洞窟の口（向かって歩くと洞窟へ）
  */
 import type { SceneDef } from './types';
 
@@ -18,8 +19,8 @@ export const RIVERSIDE: SceneDef = {
     'TT~~~..........T',
     'TT~~~..........T',
     'TT~kk===========',
-    'TT~~~..........T',
-    'TT~~~..........T',
+    'TT~~~......CCCCT',
+    'TT~~~......CECCT',
     'TT~~~..........T',
     'TT~~~......f...T',
     'TT~~~TTTTTTTTTTT',
@@ -27,10 +28,10 @@ export const RIVERSIDE: SceneDef = {
   placements: [
     ['b', 13, 5],
     ['Y', 7, 9],
-    ['f', 12, 8],
+    ['f', 14, 9],
     ['f', 6, 2],
   ],
-  solid: 'TY~b',
+  solid: 'TY~bCE',
 
   buildings: [
     // ツタだらけの家。住んでいる人は、ちょっとのんびり屋
@@ -38,6 +39,8 @@ export const RIVERSIDE: SceneDef = {
   ],
 
   warps: [
+    // 岩山の洞窟（トンネル工事の現場）
+    { x: 12, y: 8, to: 'cave', tx: 6, ty: 8, dir: 'up' },
     // 町へ戻る道。地図の右端からさらに東へ出ようとすると移る
     { x: 16, y: 6, to: 'town', tx: 0, ty: 12, dir: 'right' },
   ],
@@ -49,6 +52,8 @@ export const RIVERSIDE: SceneDef = {
   examine: {
     '~': ['川の水はすきとおっていて、小魚の群れが泳いでいる。'],
     b: ['たるの中に、釣りざおが何本もさしてある。'],
+    C: ['ごつごつした岩山だ。'],
+    E: ['岩山にぽっかりと穴があいている。', '入り口に、木の柱で枠が組んである。'],
     Y: ['町の人が手入れしている木だ。', '赤い実がなっているが、手が届かない。'],
   },
 

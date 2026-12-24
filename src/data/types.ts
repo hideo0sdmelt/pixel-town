@@ -94,6 +94,7 @@ export interface Building {
   x: number;
   y: number;
   w: number;
+  /** 高さ（マス）。5 以上なら 2 階建てで、扉の上にも窓が並ぶ */
   h: number;
   /** 屋根の色（基本・影・光） */
   roof: [string, string, string];
@@ -115,8 +116,8 @@ export interface Building {
   window?: string[];
 }
 
-export type SceneId = 'town' | 'inn' | 'riverside' | 'vaneHouse1f' | 'vaneHouse2f';
-export type SongId = 'town' | 'inn';
+export type SceneId = 'town' | 'inn' | 'riverside' | 'vaneHouse1f' | 'vaneHouse2f' | 'cave';
+export type SongId = 'town' | 'inn' | 'cave';
 
 /** そのマスに入ろうとすると、別の場面へ移る（地図の外のマスでもよい。端から外へ出ようとしたときに移る） */
 export interface Warp {
@@ -132,7 +133,7 @@ export interface Warp {
 export interface SceneDef {
   id: SceneId;
   /** どの絵の組で背景を描くか */
-  tileset: 'town' | 'inn';
+  tileset: 'town' | 'inn' | 'cave';
   map: string[];
   /** 地図の上に置く物（記号, x, y） */
   placements?: [string, number, number][];

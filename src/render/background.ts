@@ -3,10 +3,11 @@
  */
 import type { SceneId } from '../data/types';
 import type { Scene } from '../logic/world';
+import { buildCave } from './caveTiles';
 import { buildInn } from './innTiles';
 import { buildTown, buildTownPieces, type Piece } from './townTiles';
 
-const BUILDERS = { town: buildTown, inn: buildInn };
+const BUILDERS = { town: buildTown, inn: buildInn, cave: buildCave };
 const cache = new Map<SceneId, HTMLCanvasElement>();
 
 export function backgroundOf(s: Scene): HTMLCanvasElement {

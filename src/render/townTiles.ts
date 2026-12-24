@@ -119,9 +119,11 @@ const VANE = ['..kk....', '.kgk..k.', 'kggk.kgk', '.kgggggk', '..kgggk.', '...kk
 
 /** 屋根のてっぺんの風見鶏（cx は屋根の真ん中、Y は屋根の上端） */
 function vane(cx: number, Y: number) {
-  R(cx, Y - 12, 1, 11, K);
-  R(cx - 5, Y - 6, 11, 1, K); R(cx - 6, Y - 7, 1, 3, K); R(cx + 5, Y - 7, 2, 1, K); R(cx + 5, Y - 5, 2, 1, K);
-  VANE.forEach((r, j) => { for (let i = 0; i < 8; i++) { const c = r[i]; if (c !== '.') R(cx - 4 + i, Y - 18 + j, 1, 1, c === 'k' ? K : '#ffcd75'); } });
+  // 柱と矢は明るい金属色にして、後ろの木や屋根にまぎれないようにする
+  const M = '#e6eef4';
+  R(cx - 1, Y - 10, 3, 10, K); R(cx, Y - 10, 1, 9, M);
+  R(cx - 6, Y - 6, 13, 3, K); R(cx - 5, Y - 5, 11, 1, M); R(cx - 7, Y - 7, 3, 5, K); R(cx - 6, Y - 6, 1, 3, M); R(cx + 5, Y - 6, 2, 1, M); R(cx + 5, Y - 4, 2, 1, M);
+  VANE.forEach((r, j) => { for (let i = 0; i < 8; i++) { const c = r[i]; if (c !== '.') R(cx - 4 + i, Y - 16 + j, 1, 1, c === 'k' ? K : '#ffcd75'); } });
 }
 
 function building(b: Building) {
@@ -131,18 +133,23 @@ function building(b: Building) {
   R(X + 2, Y + 27, PW - 4, PH - 27, K); R(X + 3, Y + 28, PW - 6, PH - 29, '#f1e3c6');
   R(X + 3, Y + 28, PW - 6, 3, '#7a4a2a'); R(X + 3, Y + 28, 3, PH - 29, '#7a4a2a'); R(X + PW - 6, Y + 28, 3, PH - 29, '#7a4a2a');
   R(X + 3, Y + PH - 5, PW - 6, 4, '#8f8f9c'); for (let i = X + 5; i < X + PW - 4; i += 6) R(i, Y + PH - 5, 1, 4, '#6e6e7c');
-  // 窓
-  const d = b.door - b.x;
-  for (let i = 1; i <= b.w - 2; i++) {
-    if (i === d) continue;
-    const wx = X + i * T + 3, wy = Y + 37;
+  // 1 階の窓・扉・看板は、家の下端から測った位置に描く（B は高さ 4 マスの家なら Y と同じ）
+  const B = Y + PH - 4 * T;
+  const win = (wx: number, wy: number) => {
     R(wx, wy, 10, 11, K); R(wx + 1, wy + 1, 8, 9, '#41a6f6'); R(wx + 1, wy + 1, 3, 3, '#9fe4ff'); R(wx + 5, wy + 1, 1, 9, '#5d3a1e'); R(wx + 1, wy + 5, 8, 1, '#5d3a1e'); R(wx - 1, wy + 11, 12, 2, '#7a4a2a');
     if (b.flowerbox) flowerbox(wx, wy);
+  };
+  // 2 階建て（高さ 5 マス以上）なら、扉の上も含めて 2 階の窓を並べ、階の境目に梁を渡す
+  if (b.h >= 5) {
+    R(X + 3, B + 34, PW - 6, 2, '#7a4a2a'); R(X + 3, B + 34, PW - 6, 1, '#9a6236');
+    for (let i = 1; i <= b.w - 2; i++) win(X + i * T + 3, B + 21);
   }
+  const d = b.door - b.x;
+  for (let i = 1; i <= b.w - 2; i++) if (i !== d) win(X + i * T + 3, B + 37);
   // 扉
-  const dx = b.door * T;
-  R(dx + 1, Y + 41, 14, PH - 41 - 1, K); R(dx + 2, Y + 42, 12, PH - 43, '#8a4b22'); R(dx + 5, Y + 42, 1, PH - 43, '#6b3a1a'); R(dx + 9, Y + 42, 1, PH - 43, '#6b3a1a'); R(dx + 11, Y + 53, 2, 2, '#ffcd75');
-  if (b.icon) icon(b.icon, dx + 1, Y + 31);
+  const dx = b.door * T, DH = Y + PH - (B + 41);
+  R(dx + 1, B + 41, 14, DH - 1, K); R(dx + 2, B + 42, 12, DH - 2, '#8a4b22'); R(dx + 5, B + 42, 1, DH - 2, '#6b3a1a'); R(dx + 9, B + 42, 1, DH - 2, '#6b3a1a'); R(dx + 11, B + 53, 2, 2, '#ffcd75');
+  if (b.icon) icon(b.icon, dx + 1, B + 31);
   // 屋根
   const rows = 30;
   for (let r = -1; r <= rows; r++) { const ins = Math.round(((rows - 1 - Math.max(0, Math.min(rows - 1, r))) * 7) / (rows - 1)); R(X + ins - 1, Y + r, PW - 2 * ins + 2, 1, K); }
@@ -184,7 +191,34 @@ function dock(x: number, y: number) {
   if (isWater(x - 1, y) && sc.map[y][x - 1] !== 'k') { R(X, Y + 13, 2, 3, '#5d3a1e'); R(X, Y, 2, 3, '#5d3a1e'); }
 }
 
+const isRock = (x: number, y: number) =>
+  x >= 0 && y >= 0 && x < sc.W && y < sc.H && (sc.map[y][x] === 'C' || sc.map[y][x] === 'E');
+
+/** 岩山。まわりの草との境目に輪郭をつける */
+function rock(x: number, y: number) {
+  grass(x, y);
+  const X = x * T, Y = y * T;
+  const up = isRock(x, y - 1), dn = isRock(x, y + 1), lf = isRock(x - 1, y), rt = isRock(x + 1, y);
+  R(X, Y, T, T, '#8f8f9c');
+  for (let i = 0; i < 3; i++) { const px = X + ((rnd(x, y, i + 90) * 11) | 0), py = Y + 3 + i * 4; R(px, py, 5, 1, '#6e6e7c'); R(px, py - 1, 3, 1, '#c2c3c7'); }
+  if (!up) { R(X, Y, T, 3, '#5fb34a'); R(X, Y + 3, T, 1, K); R(X, Y + 4, T, 1, '#c2c3c7'); }
+  if (!dn) { R(X, Y + 12, T, 3, '#6e6e7c'); R(X, Y + 15, T, 1, K); }
+  if (!lf) { R(X, Y, 1, T, K); if (!up) R(X, Y, 2, 4, '#5fb34a'); }
+  if (!rt) { R(X + 15, Y, 1, T, K); if (!up) R(X + 14, Y, 2, 4, '#5fb34a'); }
+}
+
+/** 洞窟の口。木の柱で枠を組んである（トンネル工事の入り口） */
+function caveMouth(x: number, y: number) {
+  rock(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 2, Y + 3, 12, 13, K); R(X + 4, Y + 5, 8, 11, '#1a1c2c');
+  R(X + 2, Y + 3, 3, 13, '#8a5a2b'); R(X + 11, Y + 3, 3, 13, '#8a5a2b'); R(X + 2, Y + 3, 12, 3, '#a8642c');
+  R(X + 2, Y + 3, 12, 1, '#c98a4b'); R(X + 4, Y + 6, 1, 10, '#6b4420'); R(X + 11, Y + 6, 1, 10, '#6b4420');
+}
+
 const TILES: Record<string, (x: number, y: number) => void> = {
+  C: rock,
+  E: caveMouth,
   '~': water,
   k: dock,
   '=': path,
