@@ -38,15 +38,21 @@ describe('進行の記録', () => {
 });
 
 describe('通れるかの判定と歩く', () => {
-  it('建物のいちばん上の段は通れて、その下は通れない', () => {
-    const b = g.world.scene().def.buildings![0];
-    expect(g.world.solid(b.x, b.y)).toBe(false);
-    expect(g.world.solid(b.x, b.y + 1)).toBe(true);
+  /** 建物の壁（通れない段）は下から 3 段。それより上（屋根の奥）は、裏に回り込めるように通れる */
+  const WALL_ROWS = 3;
+
+  it('建物は下の 3 段だけが壁で、その上の段は通れる', () => {
+    for (const b of g.world.scene().def.buildings!) {
+      const wallTop = b.y + b.h - WALL_ROWS;
+      for (let y = b.y; y < wallTop; y++) expect(g.world.solid(b.x, y), `建物 @${b.x},${b.y} の ${y} 段`).toBe(false);
+      for (let y = wallTop; y < b.y + b.h; y++) expect(g.world.solid(b.x, y), `建物 @${b.x},${b.y} の ${y} 段`).toBe(true);
+    }
   });
 
   it('壁抜けのスイッチを入れると壁を歩けるが、地図の外には出ない', () => {
     const b = g.world.scene().def.buildings![0];
-    g.world.enterScene('town', b.x, b.y, 'down');
+    const wallTop = b.y + b.h - WALL_ROWS;
+    g.world.enterScene('town', b.x, wallTop - 1, 'down');
     expect(g.world.step(g.world.hero, 'down')).toBe(false);
     g.cheats.cheats.noclip = true;
     expect(g.world.step(g.world.hero, 'down')).toBe(true);
@@ -172,7 +178,7 @@ describe('セーブとロード', () => {
 
   it('セーブした場所が通れなくなっていたら、始まりの場所から', () => {
     const b = g.world.scene().def.buildings![0];
-    localStorage.setItem('pixel-town:save', JSON.stringify({ v: 1, scene: 'town', x: b.x, y: b.y + 1, dir: 'up', flags: [], items: [] }));
+    localStorage.setItem('pixel-town:save', JSON.stringify({ v: 1, scene: 'town', x: b.x, y: b.y + b.h - 1, dir: 'up', flags: [], items: [] }));
     g.save.loadGame();
     expect(g.world.solid(g.world.hero.x, g.world.hero.y)).toBe(false);
   });
