@@ -59,9 +59,11 @@ export type Step =
   | { walk: Dir[]; who?: Who }
   /**
    * 道を探して歩く。'hero' なら主人公の隣まで来てそちらを向き、'home' なら元の場所に戻って元の向きになる。
-   * 行けなければ、少し待ってあきらめる
+   * 行けなければ、少し待ってあきらめる。speed は歩く速さの倍率（駆けつけるなら 2 など。省くと 1）
    */
-  | { goto: 'hero' | 'home' | [x: number, y: number]; who?: Who }
+  | { goto: 'hero' | 'home' | [x: number, y: number]; speed?: number; who?: Who }
+  /** 戻るのを待たずに次へ進む。イベントが終わったあとも、自分で歩いて戻る */
+  | { goto: 'home'; nowait: true; who?: Who }
   /** 主人公のほうを向く */
   | { faceHero: true; who?: Who }
   /** face の人のほうを向く（主人公を向かせるなら who: 'hero'） */

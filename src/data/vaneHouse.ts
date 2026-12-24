@@ -79,11 +79,11 @@ export const VANE_HOUSE_1F: SceneDef = {
         { wait: 0.3 },
         { turn: ['down'], who: 'madam' },
         { say: ['あら、お客さん？'], who: 'madam' },
-        { goto: 'hero', who: 'madam' },
+        { goto: 'hero', speed: 1.5, who: 'madam' },
         { face: 'madam', who: 'hero' },
         { say: ['いらっしゃい。ゆっくりしていってね。', 'そうそう、物置の鍵を見かけなかった？ 2 階のどこかに落としたみたいなの。', 'うちのねこのトラも、朝から見あたらないのよ。'], who: 'madam' },
         { set: 'met_madam' },
-        { goto: 'home', who: 'madam' },
+        { goto: 'home', nowait: true, who: 'madam' },
       ],
     },
     // 物置に足を踏み入れたとき、奥のねこが気づく

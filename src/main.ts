@@ -22,6 +22,7 @@ import { onScriptMusic, onScriptSound, runScript, scriptRunning, updateScript } 
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
 import { openTitle, title, titleActivate, titleMove, type TitleResult } from './logic/title';
 import { fireEnter, fireStep } from './logic/triggers';
+import { goHome } from './logic/path';
 import { startWarp, updateWarp, warping } from './logic/warp';
 import { enterScene, hero, isSceneId, scene, solid, step, syncScene, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
@@ -213,7 +214,8 @@ function loop(ts: number) {
   // メニューを開いている間は時間を止める
   if (!menu) {
     for (const e of scene().ents) {
-      if (!e.hero) wander(e, dt);
+      if (e.goingHome) goHome(e);
+      else if (!e.hero) wander(e, dt);
       const walking = e.moving;
       move(e, dt);
       if (e.hero && walking && !e.moving && !scriptRunning()) fireStep();

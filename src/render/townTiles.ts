@@ -191,29 +191,62 @@ function dock(x: number, y: number) {
   if (isWater(x - 1, y) && sc.map[y][x - 1] !== 'k') { R(X, Y + 13, 2, 3, '#5d3a1e'); R(X, Y, 2, 3, '#5d3a1e'); }
 }
 
-const isRock = (x: number, y: number) =>
-  x >= 0 && y >= 0 && x < sc.W && y < sc.H && (sc.map[y][x] === 'C' || sc.map[y][x] === 'E');
+/** 崖のマスか。地図の横の外は、崖が続いているものとして扱う */
+const isRock = (x: number, y: number) => {
+  if (y < 0 || y >= sc.H) return false;
+  return 'CE'.includes(sc.map[y][Math.max(0, Math.min(sc.W - 1, x))]);
+};
 
-/** 岩山。まわりの草との境目に輪郭をつける */
+/** 切り立った崖。上のふちに草がかぶさり、下へ行くほど暗くなる */
 function rock(x: number, y: number) {
-  grass(x, y);
   const X = x * T, Y = y * T;
   const up = isRock(x, y - 1), dn = isRock(x, y + 1), lf = isRock(x - 1, y), rt = isRock(x + 1, y);
-  R(X, Y, T, T, '#8f8f9c');
-  for (let i = 0; i < 3; i++) { const px = X + ((rnd(x, y, i + 90) * 11) | 0), py = Y + 3 + i * 4; R(px, py, 5, 1, '#6e6e7c'); R(px, py - 1, 3, 1, '#c2c3c7'); }
-  if (!up) { R(X, Y, T, 3, '#5fb34a'); R(X, Y + 3, T, 1, K); R(X, Y + 4, T, 1, '#c2c3c7'); }
-  if (!dn) { R(X, Y + 12, T, 3, '#6e6e7c'); R(X, Y + 15, T, 1, K); }
-  if (!lf) { R(X, Y, 1, T, K); if (!up) R(X, Y, 2, 4, '#5fb34a'); }
-  if (!rt) { R(X + 15, Y, 1, T, K); if (!up) R(X + 14, Y, 2, 4, '#5fb34a'); }
+  R(X, Y, T, T, dn ? '#8f8f9c' : '#7d7d8b');
+  // 縦に割れた岩肌：明るい面と、その右の影
+  for (let i = 0; i < 3; i++) {
+    const px = X + i * 5 + ((rnd(x, y, i + 90) * 3) | 0), py = Y + ((rnd(x, y, i + 94) * 6) | 0), h = 6 + ((rnd(x, y, i + 97) * 5) | 0);
+    R(px, py, 2, h, dn ? '#a9a9b6' : '#9696a4'); R(px + 2, py + 1, 1, h, '#5f5f6e');
+  }
+  // 横に走る地層
+  const ly = Y + 11 + ((x + y) % 2);
+  R(X, ly, T, 1, '#6e6e7c'); R(X + ((rnd(x, y, 88) * 9) | 0), ly + 1, 5, 1, '#c2c3c7');
+  if (!up) {
+    // 上のふちの草。ところどころ垂れ下がる
+    R(X, Y, T, 4, '#5fb34a'); R(X, Y + 4, T, 1, '#3d8a33'); R(X, Y + 5, T, 1, K);
+    for (let i = 0; i < T; i += 3) if (rnd(x, i, 86) < 0.5) { R(X + i, Y + 4, 2, 3, '#4a9a3c'); R(X + i, Y + 7, 2, 1, K); }
+  }
+  if (!dn) {
+    // 根もとの影と、転がった石
+    R(X, Y + 13, T, 2, '#5f5f6e'); R(X, Y + 15, T, 1, K);
+    const sx = X + 2 + ((rnd(x, y, 87) * 9) | 0);
+    R(sx - 1, Y + 11, 5, 4, K); R(sx, Y + 12, 3, 2, '#a9a9b6');
+  }
+  if (!lf) R(X, Y, 1, T, K);
+  if (!rt) R(X + 15, Y, 1, T, K);
 }
 
-/** 洞窟の口。木の柱で枠を組んである（トンネル工事の入り口） */
+/** 洞窟の口の形。上の段ほどせまい、でこぼこの丸い穴（1 段ごとの左右の余白） */
+const MOUTH = [6, 4, 3, 2, 2, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+/**
+ * 洞窟の口。崖を掘り抜いた穴で、上のマスに少しはみ出す。
+ * 中に、トンネル工事の木の支えが影になって見える
+ */
 function caveMouth(x: number, y: number) {
   rock(x, y);
-  const X = x * T, Y = y * T;
-  R(X + 2, Y + 3, 12, 13, K); R(X + 4, Y + 5, 8, 11, '#1a1c2c');
-  R(X + 2, Y + 3, 3, 13, '#8a5a2b'); R(X + 11, Y + 3, 3, 13, '#8a5a2b'); R(X + 2, Y + 3, 12, 3, '#a8642c');
-  R(X + 2, Y + 3, 12, 1, '#c98a4b'); R(X + 4, Y + 6, 1, 10, '#6b4420'); R(X + 11, Y + 6, 1, 10, '#6b4420');
+  const X = x * T, top = (y + 1) * T - MOUTH.length;
+  MOUTH.forEach((m, j) => {
+    const Y = top + j, w = T - 2 * m;
+    R(X + m, Y, w, 1, K);
+    // ふちの岩の厚み（左は光が当たり、右は影）
+    if (j > 1 && w > 4) { R(X + m + 1, Y, 1, 1, '#a9a9b6'); R(X + T - m - 2, Y, 1, 1, '#5f5f6e'); }
+  });
+  R(X + 6, top + 1, 4, 1, '#c2c3c7');
+  // 奥の支え
+  R(X + 4, top + 7, 8, 2, '#6b4420'); R(X + 4, top + 7, 8, 1, '#8a5a2b');
+  R(X + 4, top + 9, 1, 11, '#5d3a1e'); R(X + 11, top + 9, 1, 11, '#5d3a1e');
+  // 入り口に差しこむ光の届く地面
+  R(X + 2, top + 20, 12, 2, '#8a7256'); R(X + 3, top + 19, 10, 1, '#4a3c36');
 }
 
 const TILES: Record<string, (x: number, y: number) => void> = {

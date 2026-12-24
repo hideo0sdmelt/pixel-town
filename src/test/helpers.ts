@@ -3,11 +3,12 @@
  */
 import { vi } from 'vitest';
 import { DIRS, DIR_LIST, type Dir } from '../logic/dir';
+import type { Entity } from '../logic/entities';
 
 /** ゲームの処理の層を、まっさらな状態で読み込む */
 export async function freshGame() {
   vi.resetModules();
-  const [world, progress, interact, script, dialog, entities, save, title, menu, cheats, effects, warp, triggers] = await Promise.all([
+  const [world, progress, interact, script, dialog, entities, save, title, menu, cheats, effects, warp, triggers, path] = await Promise.all([
     import('../logic/world'),
     import('../logic/progress'),
     import('../logic/interact'),
@@ -21,8 +22,9 @@ export async function freshGame() {
     import('../logic/effects'),
     import('../logic/warp'),
     import('../logic/triggers'),
+    import('../logic/path'),
   ]);
-  return { world, progress, interact, script, dialog, entities, save, title, menu, cheats, effects, warp, triggers };
+  return { world, progress, interact, script, dialog, entities, save, title, menu, cheats, effects, warp, triggers, path };
 }
 
 export type Game = Awaited<ReturnType<typeof freshGame>>;
@@ -98,4 +100,13 @@ export function talk(g: Game, answers: number[] = []): string[] {
   }
   if (r.npc) r.npc.talking = false;
   return r.pages;
+}
+
+/** イベントのあと、自分で元の場所へ戻る人を、着くまで歩かせる */
+export function walkHome(g: Game, e: Entity) {
+  for (let i = 0; i < 500 && e.goingHome; i++) {
+    g.path.goHome(e);
+    g.entities.move(e, 0.05);
+  }
+  return [e.x, e.y, e.dir];
 }

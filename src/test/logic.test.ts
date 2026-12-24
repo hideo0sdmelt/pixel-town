@@ -2,7 +2,7 @@
  * 処理の層のテスト。地図の細かい位置には頼らず、データから探して確かめる。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { freshGame, memoryStorage, npcNamed, play, standFacing, talk, type Game } from './helpers';
+import { freshGame, memoryStorage, npcNamed, play, standFacing, talk, walkHome, type Game } from './helpers';
 
 let g: Game;
 
@@ -169,7 +169,9 @@ describe('条件で変わる町', () => {
     expect(triggers.fireEnter()).toBe(true);
     const madam = world.scene().ents.find((e) => e.key === 'madam')!;
     expect(play(g).length).toBeGreaterThan(1);
-    expect([madam.x, madam.y, madam.dir]).toEqual([madam.home.x, madam.home.y, madam.home.dir]);
+    // 話し終わった時点でイベントは終わり、そのあと自分で戻る
+    expect(madam.goingHome).toBe(true);
+    expect(walkHome(g, madam)).toEqual([madam.home.x, madam.home.y, madam.home.dir]);
     expect(triggers.fireEnter()).toBe(false);
 
     // 鍵がないと開かない
@@ -240,7 +242,42 @@ describe('条件で変わる町', () => {
       if (g.dialog.dlg) g.dialog.closeDialog();
     }
     expect(near).toBe(true);
-    expect([p.x, p.y, p.dir]).toEqual([p.home.x, p.home.y, p.home.dir]);
+    expect(g.script.scriptRunning()).toBe(false);
+    expect(p.goingHome).toBe(true);
+    // 途中で話しかけられたら止まる
+    p.talking = true;
+    g.path.goHome(p);
+    expect(p.moving).toBe(false);
+    p.talking = false;
+    expect(walkHome(g, p)).toEqual([p.home.x, p.home.y, p.home.dir]);
+  });
+
+  it('speed を付けると早く着き、着いたらふつうの速さに戻る', () => {
+    g.world.enterScene('inn', 7, 2, 'up');
+    const p = g.world.scene().ents.find((e) => e.key === 'peddler')!;
+    const time = (speed?: number) => {
+      g.entities.place(p, p.home.x, p.home.y, 'left');
+      g.script.runScript([{ goto: 'hero', speed, who: 'peddler' }], null);
+      let n = 0;
+      for (; n < 1000 && g.script.scriptRunning(); n++) {
+        g.script.updateScript(1 / 60);
+        g.entities.move(p, 1 / 60);
+      }
+      expect(p.rush).toBe(1);
+      return n;
+    };
+    const normal = time();
+    expect(time(2)).toBeLessThan(normal * 0.65);
+  });
+
+  it('戻る途中で場面を出て入り直すと、元の場所にいる', () => {
+    g.world.enterScene('inn', 6, 8, 'up');
+    const p = g.world.scene().ents.find((e) => e.key === 'peddler')!;
+    g.entities.place(p, 8, 2, 'left');
+    p.goingHome = true;
+    g.world.enterScene('town', 5, 12, 'down');
+    g.world.enterScene('inn', 6, 8, 'up');
+    expect([p.x, p.y, p.dir, p.goingHome]).toEqual([p.home.x, p.home.y, p.home.dir, false]);
   });
 
   it('男の子：へんしんすると見た目と速さが変わり、もとに戻せる', () => {

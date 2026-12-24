@@ -3,7 +3,7 @@
  */
 import { DIRS, DIR_LIST, type Dir } from './dir';
 import type { Entity } from './entities';
-import { canStep } from './world';
+import { canStep, step } from './world';
 
 /** goal に当てはまるいちばん近いマスへの、最初の 1 歩の向き。もう着いていれば 'here'、行けなければ null */
 export function firstStep(e: Entity, goal: (x: number, y: number) => boolean): Dir | 'here' | null {
@@ -23,4 +23,14 @@ export function firstStep(e: Entity, goal: (x: number, y: number) => boolean): D
     }
   }
   return null;
+}
+
+/** 元の場所へ 1 歩ずつ戻る（毎フレーム呼ぶ）。話しかけられている間は止まり、道がふさがっていれば空くまで待つ */
+export function goHome(e: Entity) {
+  if (e.moving || e.talking) return;
+  const d = firstStep(e, (x, y) => x === e.home.x && y === e.home.y);
+  if (d === 'here') {
+    e.dir = e.home.dir;
+    e.goingHome = false;
+  } else if (d) step(e, d);
 }

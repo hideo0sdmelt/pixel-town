@@ -35,6 +35,8 @@ export interface Entity {
   timer: number;
   r: number;
   spd: number;
+  /** イベントで急いでいるときの、歩く速さの倍率（ふだんは 1） */
+  rush: number;
   /** ダッシュ中か */
   dash: boolean;
   home: { x: number; y: number; dir: Dir };
@@ -44,6 +46,8 @@ export interface Entity {
   base: { look: Look; r: number; spd: number };
   hero: boolean;
   talking: boolean;
+  /** イベントのあと、自分で元の場所へ戻っている途中か */
+  goingHome: boolean;
   name: string;
   lines: string[][];
   events: EventDef[];
@@ -71,10 +75,12 @@ export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
     step: 0,
     li: 0,
     timer: 1 + Math.random() * 2,
+    rush: 1,
     dash: false,
     home: { x, y, dir },
     hero: !!o.hero,
     talking: false,
+    goingHome: false,
     name: o.name ?? '',
     lines: o.lines ?? [],
     events: o.events ?? [],
@@ -95,7 +101,7 @@ export function place(e: Entity, x: number, y: number, dir: Dir) {
 
 export function move(e: Entity, dt: number) {
   if (!e.moving) return;
-  e.t += dt * e.spd * (e.dash ? DASH : 1) * (e.hero && cheats.fast ? 3 : 1);
+  e.t += dt * e.spd * e.rush * (e.dash ? DASH : 1) * (e.hero && cheats.fast ? 3 : 1);
   if (e.t >= 1) {
     e.x = e.tx;
     e.y = e.ty;

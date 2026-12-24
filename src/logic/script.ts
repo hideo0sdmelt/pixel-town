@@ -166,7 +166,12 @@ function exec(r: Run, s: Step, e: Entity | null) {
   } else if ('walk' in s) {
     if (e) r.walk = walkDirs(e, s.walk);
   } else if ('goto' in s) {
-    if (e) r.walk = walkTo(e, s.goto);
+    if (!e) return;
+    if ('nowait' in s) e.goingHome = true;
+    else {
+      e.rush = s.speed ?? 1;
+      r.walk = walkTo(e, s.goto);
+    }
   } else if ('if' in s) {
     const branch = check(s.if) ? s.then : s.else;
     if (branch?.length) r.frames.push({ steps: branch, i: 0 });
@@ -189,6 +194,7 @@ function updateWalk(r: Run, w: Walk, dt: number) {
     r.blocked = 0;
     if (!w.gaveUp()) r.walk = null;
   }
+  if (!r.walk) w.e.rush = 1;
 }
 
 /** 毎フレーム呼ぶ。待つものがなくなるまで手を進める */

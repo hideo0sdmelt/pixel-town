@@ -47,11 +47,11 @@ export const INN: SceneDef = {
         steps: [
           { say: ['壁に町の古い地図が貼ってある。', '北の森のあたりだけ、何も描かれていない。'] },
           { say: ['おや、その地図が気になるかい？'], who: 'peddler' },
-          { goto: 'hero', who: 'peddler' },
+          { goto: 'hero', speed: 1.5, who: 'peddler' },
           { face: 'peddler', who: 'hero' },
           { say: ['北の森はな、入った者がみんな、気づくと入り口に戻っているそうだ。', 'だから、誰にも地図が描けないのさ。'], who: 'peddler' },
           { set: 'heard_map' },
-          { goto: 'home', who: 'peddler' },
+          { goto: 'home', nowait: true, who: 'peddler' },
         ],
       },
       { steps: [{ say: ['壁に町の古い地図が貼ってある。', '北の森のあたりだけ、何も描かれていない。'] }] },
@@ -61,8 +61,9 @@ export const INN: SceneDef = {
   npcs: [
     {
       x: 3, y: 2, name: '宿屋のおかみ', look: human('#7a3a28', '#f4f4f4', '#c2c3c7', '#5d4a3a'),
+      // 初めて話しかけたときだけのあいさつ
+      events: [{ if: { not: 'talked:inn:0' }, steps: [{ say: ['いらっしゃい。やすらぎ亭へようこそ。', '素泊まり一泊 10G だよ。……おや、お財布を持っていないのかい。'] }] }],
       lines: [
-        ['いらっしゃい。やすらぎ亭へようこそ。', '素泊まり一泊 10G だよ。……おや、お財布を持っていないのかい。'],
         ['表で娘に会ったかい？ 掃除をはりきってくれてね、助かってるよ。'],
         ['うちのシチューは町いちばんさ。夕方になったら食べにおいで。'],
       ],

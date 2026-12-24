@@ -100,6 +100,12 @@ export const isSceneId = (id: unknown): id is SceneId => typeof id === 'string' 
 export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
   current = scenes[id];
   place(hero, x, y, dir);
+  // 戻る途中で場面を出ていた人は、もう戻ったことにする
+  for (const e of current.npcs) {
+    if (!e.goingHome) continue;
+    place(e, e.home.x, e.home.y, e.home.dir);
+    e.goingHome = false;
+  }
   syncScene(current);
 }
 
