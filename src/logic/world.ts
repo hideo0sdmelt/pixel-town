@@ -6,25 +6,37 @@ import type { Building, SceneDef, SceneId, Warp } from '../data/types';
 import { DIRS, DIR_LIST, type Dir } from './dir';
 import { cheats } from './cheats';
 import { makeEntity, place, type Entity } from './entities';
-import { hasFlag } from './progress';
+import { check, hasFlag } from './progress';
 
 export interface Scene {
   def: SceneDef;
   W: number;
   H: number;
-  /** 地図の記号（map[y][x]） */
+  /** 地図の記号（map[y][x]）。条件つきの変化（changes）を重ねたあと */
   map: string[][];
   /** そのマスを占めている建物（bmap[y][x]） */
   bmap: (Building | null)[][];
-  /** その場面にいる全員（先頭が主人公） */
+  /** その場面にいる全員（先頭が主人公）。条件でいない人は入らない */
   ents: Entity[];
+  /** 条件でいない人も含めた、町の人の全員 */
+  npcs: Entity[];
+  /** 地図か出入り口が変わるたびに増える番号（描画が背景を描き直す合図） */
+  rev: number;
+  /** 今どの changes と warps が当てはまっているか */
+  state: string;
 }
 
 export const hero = makeEntity({ ...HERO, hero: true });
 
-function buildScene(def: SceneDef): Scene {
+function buildMap(def: SceneDef) {
   const map = def.map.map((r) => r.split(''));
   for (const [c, x, y] of def.placements ?? []) map[y][x] = c;
+  for (const ch of def.changes ?? []) if (check(ch.if)) for (const [c, x, y] of ch.put) map[y][x] = c;
+  return map;
+}
+
+function buildScene(def: SceneDef): Scene {
+  const map = buildMap(def);
   const bmap: (Building | null)[][] = map.map((r) => r.map(() => null));
   for (const b of def.buildings ?? []) {
     for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) bmap[b.y + j][b.x + i] = b;
@@ -34,12 +46,47 @@ function buildScene(def: SceneDef): Scene {
     e.id = `${def.id}:${i}`;
     return e;
   });
-  return { def, W: map[0].length, H: map.length, map, bmap, ents: [hero, ...npcs] };
+  const s: Scene = { def, W: map[0].length, H: map.length, map, bmap, npcs, ents: [hero], rev: 0, state: '' };
+  syncScene(s);
+  return s;
 }
+
+/**
+ * フラグや持ち物に合わせて、場面の地図・いる人・見た目を直す。
+ * 場面に入ったとき、イベントでフラグや持ち物が変わったとき、毎フレームに呼ぶ
+ */
+export function syncScene(s: Scene) {
+  const state = [...(s.def.changes ?? []), ...s.def.warps].map((c) => (check(c.if) ? 1 : 0)).join('');
+  if (state !== s.state) {
+    s.state = state;
+    s.map = buildMap(s.def);
+    s.rev++;
+  }
+  const here = new Set(s.ents);
+  s.ents = [
+    hero,
+    ...s.npcs.filter((e) => {
+      if (!check(e.cond)) return false;
+      if (here.has(e)) return true;
+      // 新しく現れる人は元の場所から。主人公がそこにいたら、どくまで待つ
+      place(e, e.home.x, e.home.y, e.home.dir);
+      return !(s === current && [[hero.x, hero.y], [hero.tx, hero.ty]].some(([x, y]) => x === e.x && y === e.y));
+    }),
+  ];
+  for (const e of s.npcs) {
+    const f = e.forms.find((v) => check(v.if));
+    e.look = f?.look ?? e.base.look;
+    e.r = f?.r ?? e.base.r;
+    e.spd = f?.spd ?? e.base.spd;
+  }
+}
+
+/** 今の場面（全場面を作り終えたら入れる） */
+let current: Scene;
 
 const scenes = Object.fromEntries(Object.values(SCENES).map((d) => [d.id, buildScene(d)])) as Record<SceneId, Scene>;
 
-let current = scenes[START_SCENE];
+current = scenes[START_SCENE];
 
 /** 今の場面 */
 export const scene = () => current;
@@ -53,6 +100,7 @@ export const isSceneId = (id: unknown): id is SceneId => typeof id === 'string' 
 export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
   current = scenes[id];
   place(hero, x, y, dir);
+  syncScene(current);
 }
 
 export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < current.W && y < current.H;
@@ -84,22 +132,25 @@ export const free = (x: number, y: number, self?: Entity) => !solid(x, y) && !at
 
 /** d の向きに進んでそのマスに入ると別の場面へ移るなら、その行き先 */
 export const warpAt = (x: number, y: number, d: Dir): Warp | undefined =>
-  current.def.warps.find((w) => w.x === x && w.y === y && (!w.from || w.from === d));
+  current.def.warps.find((w) => w.x === x && w.y === y && (!w.from || w.from === d) && check(w.if));
 
 /** 上下にしか出入りできないマスか */
 const upDownOnly = (x: number, y: number) => inside(x, y) && !!current.def.upDownOnly?.includes(current.map[y][x]);
 
+/** e が (x, y) から d の向きの隣のマスへ入れるか */
+export function canStep(e: Entity, x: number, y: number, d: Dir): boolean {
+  const [dx, dy] = DIRS[d];
+  if (e.hero && cheats.noclip) return inside(x + dx, y + dy);
+  return free(x + dx, y + dy, e) && !(dx && (upDownOnly(x, y) || upDownOnly(x + dx, y + dy)));
+}
+
 /** d の向きへ 1 マス歩き出す。歩けなければ false */
 export function step(e: Entity, d: Dir): boolean {
   e.dir = d;
+  if (!canStep(e, e.x, e.y, d)) return false;
   const [dx, dy] = DIRS[d];
-  const nx = e.x + dx;
-  const ny = e.y + dy;
-  const ghost = e.hero && cheats.noclip;
-  if (ghost ? !inside(nx, ny) : !free(nx, ny, e)) return false;
-  if (!ghost && dx && (upDownOnly(e.x, e.y) || upDownOnly(nx, ny))) return false;
-  e.tx = nx;
-  e.ty = ny;
+  e.tx = e.x + dx;
+  e.ty = e.y + dy;
   e.moving = true;
   e.t = 0;
   e.step++;

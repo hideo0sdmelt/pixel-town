@@ -7,7 +7,7 @@ import { DIRS, DIR_LIST, type Dir } from '../logic/dir';
 /** ゲームの処理の層を、まっさらな状態で読み込む */
 export async function freshGame() {
   vi.resetModules();
-  const [world, progress, interact, script, dialog, entities, save, title, menu, cheats] = await Promise.all([
+  const [world, progress, interact, script, dialog, entities, save, title, menu, cheats, effects, warp, triggers] = await Promise.all([
     import('../logic/world'),
     import('../logic/progress'),
     import('../logic/interact'),
@@ -18,8 +18,11 @@ export async function freshGame() {
     import('../logic/title'),
     import('../logic/menu'),
     import('../logic/cheats'),
+    import('../logic/effects'),
+    import('../logic/warp'),
+    import('../logic/triggers'),
   ]);
-  return { world, progress, interact, script, dialog, entities, save, title, menu, cheats };
+  return { world, progress, interact, script, dialog, entities, save, title, menu, cheats, effects, warp, triggers };
 }
 
 export type Game = Awaited<ReturnType<typeof freshGame>>;
@@ -69,7 +72,9 @@ export function play(g: Game, answers: number[] = []): string[] {
   const shown: string[] = [];
   for (let guard = 0; guard < 1000; guard++) {
     for (const e of g.world.scene().ents) g.entities.move(e, 0.2);
+    g.effects.updateEffects(0.2);
     g.script.updateScript(0.2);
+    g.warp.updateWarp(0.2);
     const d = g.dialog.dlg;
     if (d) {
       d.n = d.pages[d.i].length;

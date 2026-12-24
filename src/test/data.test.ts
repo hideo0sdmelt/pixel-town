@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../data/items';
 import { SCENE_NAMES } from '../data/sceneNames';
 import { HERO, SCENES, START_SCENE } from '../data/scenes';
-import type { Check, SceneDef, Step } from '../data/types';
+import type { SceneDef } from '../data/types';
+import { collectFlags } from '../logic/flags';
 import { sceneById, solidIn } from '../logic/world';
 
 const defs = Object.values(SCENES) as SceneDef[];
@@ -60,6 +61,23 @@ describe.each(defs.map((d) => [d.id, d] as const))('場面 %s', (_id, d) => {
     }
   });
 
+  it('条件つきの地図の変化と、踏むと始まるマスが地図の中にある', () => {
+    for (const [c, x, y] of (d.changes ?? []).flatMap((v) => v.put)) expect(inBounds(d, x, y), `${c} @${x},${y}`).toBe(true);
+    for (const t of d.triggers ?? []) if (t.on === 'step') for (const [x, y] of t.at) expect(inBounds(d, x, y), `踏むマス ${x},${y}`).toBe(true);
+  });
+
+  it('イベントの who で指す人が、その場面にいる', () => {
+    const keys = d.npcs.flatMap((n) => (n.key ? [n.key] : []));
+    expect(new Set(keys).size, 'key が重なっている').toBe(keys.length);
+    // データの中の who と face を全部たどる
+    const whos: string[] = [];
+    JSON.stringify(d, (k, v) => {
+      if ((k === 'who' || k === 'face') && typeof v === 'string') whos.push(v);
+      return v;
+    });
+    for (const w of whos) expect(['hero', ...keys]).toContain(w);
+  });
+
   it('ワープは地図の中か、端のすぐ外にあり、行き先は通れるマス', () => {
     for (const w of d.warps) {
       const W = d.map[0].length, H = d.map.length;
@@ -78,35 +96,9 @@ describe('全体', () => {
   });
 
   it('条件に使うフラグは、どこかで立つ', () => {
-    const set = new Set<string>();
-    const used: string[] = [];
-    const useCheck = (c?: Check) => {
-      if (c?.flag) used.push(c.flag);
-      if (c?.not) used.push(c.not);
-    };
-    const walk = (steps: Step[]) => {
-      for (const st of steps) {
-        if ('set' in st) set.add(st.set);
-        if ('ask' in st) {
-          walk(st.yes);
-          walk(st.no);
-        }
-        if ('if' in st) {
-          useCheck(st.if);
-          walk(st.then);
-          walk(st.else ?? []);
-        }
-      }
-    };
-    for (const d of defs) {
-      for (const p of d.pickups ?? []) set.add(p.flag);
-      for (const n of d.npcs) for (const ev of n.events ?? []) {
-        useCheck(ev.if);
-        walk(ev.steps);
-      }
-    }
+    const { used, set } = collectFlags(defs);
     // 「話した」フラグは話しかけると立つ
-    const missing = used.filter((f) => !set.has(f) && !f.startsWith('talked:'));
+    const missing = [...used].filter((f) => !set.has(f) && !f.startsWith('talked:'));
     expect(missing, '立つところのないフラグ').toEqual([]);
   });
 });

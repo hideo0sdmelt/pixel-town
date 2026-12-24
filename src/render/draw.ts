@@ -4,6 +4,7 @@
 import { K, T, VH, VW } from '../config';
 import { ITEMS } from '../data/items';
 import { cheats } from '../logic/cheats';
+import { fx } from '../logic/effects';
 import { talkTarget } from '../logic/interact';
 import { hasFlag, talkedFlag } from '../logic/progress';
 import { fadeAlpha } from '../logic/warp';
@@ -54,7 +55,6 @@ function fountain(fx: number, fy: number, clock: number) {
   R(X + 15, Y + 5 + Math.round(Math.sin(clock * 8)), 2, 3, '#bfeeff');
 }
 
-/** 話しかけられる相手の頭の上に出す吹き出し */
 /** 話しかけられる相手の吹き出し。まだ話していない人は黄色に「！」、話したことのある人は白に「…」 */
 function talkBubble(clock: number) {
   const n = talkTarget(hero);
@@ -71,9 +71,15 @@ function pickups(clock: number) {
   for (const p of scene().def.pickups ?? []) {
     if (hasFlag(p.flag)) continue;
     const x = p.x * T - cx + 5, y = p.y * T - cy + 6;
-    R(x + 1, y, 4, 6, K); R(x, y + 1, 6, 4, K);
-    R(x + 1, y + 1, 4, 4, '#ffcd75'); R(x + 2, y + 2, 2, 2, ITEMS[p.item].color);
-    R(x + 2, y + 2, 1, 1, '#f4f4f4');
+    const { color, shape } = ITEMS[p.item];
+    if (shape === 'key') {
+      R(x - 2, y, 5, 5, K); R(x + 3, y + 1, 6, 3, K); R(x + 5, y + 3, 4, 3, K);
+      R(x - 1, y + 1, 3, 3, color); R(x, y + 2, 1, 1, K); R(x + 2, y + 2, 6, 1, color); R(x + 6, y + 3, 1, 2, color);
+    } else {
+      R(x + 1, y, 4, 6, K); R(x, y + 1, 6, 4, K);
+      R(x + 1, y + 1, 4, 4, '#ffcd75'); R(x + 2, y + 2, 2, 2, color);
+      R(x + 2, y + 2, 1, 1, '#f4f4f4');
+    }
     // 2 秒に 1 回、少しだけきらっとする
     if (clock % 2 < 0.25) { R(x + 6, y - 3, 1, 3, '#f4f4f4'); R(x + 5, y - 2, 3, 1, '#f4f4f4'); }
   }
@@ -140,6 +146,10 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
   ctx.fillRect(0, 0, VW, VH);
   cx = camera(s.W * T, VW, hero.px);
   cy = camera(s.H * T, VH, hero.py);
+  if (fx.shake > 0) {
+    cx += Math.round(Math.sin(clock * 70) * 2);
+    cy += Math.round(Math.sin(clock * 53) * 1.5);
+  }
   ctx.drawImage(backgroundOf(s), -cx, -cy);
   if (s.def.fountain) fountain(s.def.fountain.x, s.def.fountain.y, clock);
 
@@ -153,10 +163,17 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
   for (const it of items) it.draw();
   peekHeads(s);
 
+  if (fx.tint) R(0, 0, VW, VH, fx.tint);
   if (!busy && !hero.moving) talkBubble(clock);
   if (cheats.grid) grid(s.W, s.H);
   if (minimap) drawMinimap(ctx, s, hero, VW);
 
+  // イベントの暗転（白などでも覆える）と、場面を移るときの暗転
+  if (fx.cover > 0) {
+    ctx.globalAlpha = fx.cover;
+    R(0, 0, VW, VH, fx.color);
+    ctx.globalAlpha = 1;
+  }
   const a = fadeAlpha();
   if (a > 0) {
     ctx.fillStyle = `rgba(0,0,0,${a})`;

@@ -12,8 +12,9 @@ import { AMBIENCE } from '../data/ambience';
 import { ITEMS } from '../data/items';
 import { SCENE_NAMES } from '../data/sceneNames';
 import { SCENES } from '../data/scenes';
-import type { Check, ItemId, SceneId, Step } from '../data/types';
+import type { ItemId, SceneId } from '../data/types';
 import { cheats } from '../logic/cheats';
+import { collectFlags } from '../logic/flags';
 import { dlg } from '../logic/dialog';
 import { menu } from '../logic/menu';
 import { giveItem, hasFlag, hasItem, progress, resetProgress, setFlag, takeItem, talkedFlag } from '../logic/progress';
@@ -21,7 +22,7 @@ import { deleteSave } from '../logic/save';
 import { scriptRunning } from '../logic/script';
 import { title } from '../logic/title';
 import { warping } from '../logic/warp';
-import { enterScene, hero, scene, sceneById, solidIn } from '../logic/world';
+import { enterScene, hero, scene, sceneById, solidIn, syncScene } from '../logic/world';
 import { mapImage } from '../render/minimap';
 
 /** ワープ地図の 1 マスの大きさ（ピクセル） */
@@ -59,37 +60,14 @@ function say(msg: string) {
 
 /* ---------- フラグを、イベントのデータから集める ---------- */
 
-function checkFlags(c: Check | undefined, out: Set<string>) {
-  if (c?.flag) out.add(c.flag);
-  if (c?.not) out.add(c.not);
-}
-
-function stepFlags(steps: Step[], out: Set<string>) {
-  for (const s of steps) {
-    if ('set' in s) out.add(s.set);
-    if ('ask' in s) {
-      stepFlags(s.yes, out);
-      stepFlags(s.no, out);
-    }
-    if ('if' in s) {
-      checkFlags(s.if, out);
-      stepFlags(s.then, out);
-      stepFlags(s.else ?? [], out);
-    }
-  }
-}
-
 /** イベント・落ちている物で使っているフラグと、「話した」フラグの一覧 */
 function knownFlags() {
-  const story = new Set<string>();
+  const defs = Object.values(SCENES);
+  const { used, set } = collectFlags(defs);
+  const story = new Set([...used, ...set].filter((f) => !f.startsWith('talked:')));
   const talked: [string, string][] = [];
-  for (const def of Object.values(SCENES)) {
-    for (const p of def.pickups ?? []) story.add(p.flag);
+  for (const def of defs) {
     def.npcs.forEach((n, i) => {
-      for (const ev of n.events ?? []) {
-        checkFlags(ev.if, story);
-        stepFlags(ev.steps, story);
-      }
       const id = `${def.id}:${i}`;
       talked.push([talkedFlag(id), `${n.name ?? n.look.kind}（${id}）`]);
     });
@@ -124,6 +102,7 @@ const busy = () => !!title || !!dlg || !!menu || warping() || scriptRunning();
 function canStand(id: SceneId, x: number, y: number) {
   if (cheats.noclip) return true;
   const s = sceneById(id);
+  syncScene(s);
   if (solidIn(s, x, y)) return false;
   return !s.ents.some((e) => !e.hero && e.x === x && e.y === y);
 }
@@ -159,6 +138,7 @@ function warpPage() {
   function draw() {
     for (const [id, b] of sceneButtons) b.classList.toggle('on', id === shown);
     const s = sceneById(shown);
+    syncScene(s);
     const img = mapImage(s, MAP_PX);
     cv.width = img.width;
     cv.height = img.height;

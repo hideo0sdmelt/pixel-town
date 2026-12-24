@@ -11,7 +11,7 @@ const R = (x: number, y: number, w: number, h: number, c: string) => fill(g, x, 
 
 /** 地図の外は岩壁として扱う */
 const ch = (x: number, y: number) => (x >= 0 && y >= 0 && x < sc.W && y < sc.H ? sc.map[y][x] : '#');
-const isWall = (c: string) => c === '#' || c === 'l';
+const isWall = (c: string) => '#la'.includes(c);
 
 function ground(x: number, y: number) {
   const X = x * T, Y = y * T;
@@ -86,6 +86,26 @@ function sign(x: number, y: number) {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) R(X + 2 + ((i * 4 + j) % 12), Y + 3 + j, 2, 1, '#1a1c2c');
 }
 
+/** 地面に立つ古いレバー。right なら右に倒れている */
+function lever(x: number, y: number, right: boolean) {
+  ground(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 3, Y + 10, 10, 5, K); R(X + 4, Y + 11, 8, 3, '#8f8f9c'); R(X + 4, Y + 11, 8, 1, '#c2c3c7');
+  for (let i = 0; i < 7; i++) R(X + (right ? 7 + Math.round(i * 0.7) : 7 - Math.round(i * 0.7)), Y + 10 - i, 2, 1, '#c2c3c7');
+  const kx = X + (right ? 11 : 1);
+  R(kx, Y + 1, 4, 4, K); R(kx + 1, Y + 2, 2, 2, '#e83b3b');
+}
+
+const MURAL = ['....y.......', '...yyy..y...', '..y.yyyyy...', '....yyyy....', '.....yy.....', '.w...y...w..', 'w.www.www.ww'];
+
+/** 風見鶏の壁画がある岩壁 */
+function mural(x: number, y: number) {
+  wall(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 1, Y + 5, 14, 10, '#463a4a');
+  MURAL.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') R(X + 2 + i, Y + 6 + j, 1, 1, c === 'y' ? '#ffcd75' : '#9fe4ff'); }));
+}
+
 const TILES: Record<string, (x: number, y: number) => void> = {
   '#': wall,
   l: lamp,
@@ -94,6 +114,9 @@ const TILES: Record<string, (x: number, y: number) => void> = {
   b: crate,
   k: pickaxe,
   s: sign,
+  L: (x, y) => lever(x, y, false),
+  J: (x, y) => lever(x, y, true),
+  a: mural,
 };
 
 export function buildCave(s: Scene): HTMLCanvasElement {

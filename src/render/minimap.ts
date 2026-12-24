@@ -6,6 +6,7 @@ import { K, T } from '../config';
 import type { SceneId } from '../data/types';
 import type { Dir } from '../logic/dir';
 import type { Entity } from '../logic/entities';
+import { check } from '../logic/progress';
 import type { Scene } from '../logic/world';
 import { fill, makeCanvas } from './canvas';
 
@@ -15,11 +16,11 @@ const PX = 2;
 /** 地図の記号ごとの色（場面の絵の組ごと） */
 const COLORS: Record<Scene['def']['tileset'], Record<string, string>> = {
   town: { T: '#2b6e36', Y: '#2b6e36', '.': '#5fb34a', f: '#5fb34a', '=': '#e3c48c', W: '#41a6f6', o: '#94b0c2', s: '#a8642c', b: '#a8642c', '~': '#41a6f6', k: '#a8642c', C: '#8f8f9c', E: '#1a1c2c' },
-  inn: { X: '#2b2d42', w: '#e9d3a4', v: '#9fe4ff', F: '#e9d3a4', '.': '#c08552', r: '#b13e53', t: '#7a4a2a', c: '#8a4b22', Q: '#f4f4f4', q: '#41a6f6', p: '#38b764', m: '#5d4a3a', U: '#5d4a3a', D: '#5d4a3a', o: '#8f8f9c', h: '#8a4b22' },
-  cave: { '#': '#231d29', l: '#ffcd75', '.': '#4a3c36', x: '#e9d3a4', r: '#6e6e7c', b: '#a8642c', k: '#4a3c36', s: '#ffcd75' },
+  inn: { X: '#2b2d42', w: '#e9d3a4', v: '#9fe4ff', F: '#e9d3a4', '.': '#c08552', r: '#b13e53', t: '#7a4a2a', c: '#8a4b22', Q: '#f4f4f4', q: '#41a6f6', p: '#38b764', m: '#5d4a3a', U: '#5d4a3a', D: '#5d4a3a', d: '#e0a040', e: '#c08552', B: '#a8642c', o: '#8f8f9c', h: '#8a4b22' },
+  cave: { '#': '#231d29', l: '#ffcd75', '.': '#4a3c36', x: '#e9d3a4', r: '#6e6e7c', b: '#a8642c', k: '#4a3c36', s: '#ffcd75', L: '#c2c3c7', J: '#c2c3c7', a: '#ffcd75' },
 };
 
-const cache = new Map<SceneId, HTMLCanvasElement>();
+const cache = new Map<SceneId, { rev: number; img: HTMLCanvasElement }>();
 
 /** 場面の全体を、1 マス px ピクセルの色で描いた絵（デバッグメニューのワープ地図でも使う） */
 export function mapImage(s: Scene, px = PX): HTMLCanvasElement {
@@ -34,16 +35,17 @@ export function mapImage(s: Scene, px = PX): HTMLCanvasElement {
   }
   // 地図の外にある入口（道の先へ出る所）は、いちばん近い端のマスに印をつける
   const clamp = (v: number, max: number) => Math.max(0, Math.min(max - 1, v));
-  for (const w of s.def.warps) fill(g, clamp(w.x, s.W) * px, clamp(w.y, s.H) * px, px, px, '#ffe36e');
+  for (const w of s.def.warps) if (check(w.if)) fill(g, clamp(w.x, s.W) * px, clamp(w.y, s.H) * px, px, px, '#ffe36e');
   return c;
 }
 
 export function drawMinimap(ctx: CanvasRenderingContext2D, s: Scene, hero: Entity, view: number) {
-  let m = cache.get(s.def.id);
-  if (!m) {
-    m = mapImage(s);
-    cache.set(s.def.id, m);
+  let c = cache.get(s.def.id);
+  if (c?.rev !== s.rev) {
+    c = { rev: s.rev, img: mapImage(s) };
+    cache.set(s.def.id, c);
   }
+  const m = c.img;
   const x = view - m.width - 6;
   const y = 6;
   fill(ctx, x - 2, y - 2, m.width + 4, m.height + 4, '#f3efe0');

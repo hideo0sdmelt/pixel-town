@@ -2,7 +2,7 @@
  * 処理の層のテスト。地図の細かい位置には頼らず、データから探して確かめる。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { freshGame, memoryStorage, npcNamed, standFacing, talk, type Game } from './helpers';
+import { freshGame, memoryStorage, npcNamed, play, standFacing, talk, type Game } from './helpers';
 
 let g: Game;
 
@@ -150,6 +150,142 @@ describe('イベント', () => {
     expect(g.progress.hasItem('brooch')).toBe(false);
     expect(n.dir).toBe('up');
     expect(n.talking).toBe(false);
+  });
+});
+
+/** 地図から記号を探す */
+function tile(c: string): [number, number] {
+  const map = g.world.scene().map;
+  const y = map.findIndex((r) => r.includes(c));
+  if (y < 0) throw new Error(`${c} がない`);
+  return [map[y].indexOf(c), y];
+}
+
+describe('条件で変わる町', () => {
+  it('風見鶏の家：入ると話しかけられ、鍵で扉が開き、ねこが居間へ移る', () => {
+    const { world, progress, triggers } = g;
+    const town = world.scene().def.warps.find((w) => w.to === 'vaneHouse1f')!;
+    world.enterScene('vaneHouse1f', town.tx, town.ty, town.dir);
+    expect(triggers.fireEnter()).toBe(true);
+    const madam = world.scene().ents.find((e) => e.key === 'madam')!;
+    expect(play(g).length).toBeGreaterThan(1);
+    expect([madam.x, madam.y, madam.dir]).toEqual([madam.home.x, madam.home.y, madam.home.dir]);
+    expect(triggers.fireEnter()).toBe(false);
+
+    // 鍵がないと開かない
+    const [dx, dy] = tile('d');
+    standFacing(g, dx, dy);
+    talk(g);
+    expect(world.solid(dx, dy)).toBe(true);
+
+    world.enterScene('vaneHouse2f', 4, 4, 'down');
+    const pk = world.scene().def.pickups![0];
+    standFacing(g, pk.x, pk.y);
+    talk(g);
+    expect(progress.hasItem('storeroomKey')).toBe(true);
+
+    world.enterScene('vaneHouse1f', town.tx, town.ty, town.dir);
+    standFacing(g, dx, dy);
+    const rev = world.scene().rev;
+    talk(g);
+    expect(world.solid(dx, dy)).toBe(false);
+    expect(world.scene().rev).toBeGreaterThan(rev);
+    expect(progress.hasItem('storeroomKey')).toBe(false);
+
+    const keys = () => world.scene().ents.map((e) => e.key);
+    expect(keys()).toContain('storeCat');
+    expect(keys()).not.toContain('cat');
+    world.enterScene('vaneHouse1f', dx + 1, dy, 'right');
+    expect(triggers.fireStep()).toBe(true);
+    play(g);
+    expect(keys()).toContain('cat');
+    expect(keys()).not.toContain('storeCat');
+    expect(triggers.fireStep()).toBe(false);
+
+    // セーブして読み込んでも、扉は開いたまま
+    g.save.saveGame();
+    g.save.newGame();
+    expect(world.solidIn(world.sceneById('vaneHouse1f'), dx, dy)).toBe(false);
+    world.enterScene('vaneHouse1f', town.tx, town.ty, town.dir);
+    expect(world.solid(dx, dy)).toBe(true);
+    g.save.loadGame();
+    expect(world.solid(dx, dy)).toBe(false);
+  });
+
+  it('洞窟のレバー：倒すと奥の壁画まで歩いて行ける', async () => {
+    const { world } = g;
+    const { firstStep } = await import('../logic/path');
+    const exit = Object.values((await import('../data/scenes')).SCENES).flatMap((d) => d.warps).find((w) => w.to === 'cave')!;
+    world.enterScene('cave', exit.tx, exit.ty, exit.dir);
+    standFacing(g, ...tile('L'));
+    talk(g, [1]);
+    expect(() => tile('a')).toThrow();
+    talk(g, [0]);
+    const [ax, ay] = tile('a');
+    expect(firstStep(world.hero, (x, y) => x === ax && y === ay + 1)).not.toBeNull();
+  });
+
+  it('宿屋の地図：調べると行商人が隣まで来て話し、元の場所に戻る', () => {
+    const { world } = g;
+    world.enterScene('inn', 6, 8, 'up');
+    standFacing(g, ...tile('F'));
+    const p = world.scene().ents.find((e) => e.key === 'peddler')!;
+    const r = g.interact.examine(world.hero)!;
+    g.script.runScript(r.script!, null);
+    let near = false;
+    for (let i = 0; i < 500 && g.script.scriptRunning(); i++) {
+      for (const e of world.scene().ents) g.entities.move(e, 0.05);
+      g.script.updateScript(0.05);
+      if (Math.abs(p.x - world.hero.x) + Math.abs(p.y - world.hero.y) === 1) near = true;
+      if (g.dialog.dlg) g.dialog.closeDialog();
+    }
+    expect(near).toBe(true);
+    expect([p.x, p.y, p.dir]).toEqual([p.home.x, p.home.y, p.home.dir]);
+  });
+
+  it('男の子：へんしんすると見た目と速さが変わり、もとに戻せる', () => {
+    const boy = npcNamed(g, '男の子');
+    standFacing(g, boy.x, boy.y);
+    const { look, spd } = boy;
+    talk(g, [0]);
+    expect(boy.look).not.toBe(look);
+    expect(boy.spd).toBeGreaterThan(spd);
+    expect(g.effects.fx.cover).toBe(0);
+    talk(g, [0]);
+    expect(boy.look).toBe(look);
+    expect(boy.spd).toBe(spd);
+  });
+
+  it('現れる場所に主人公がいたら、どくまで現れない', () => {
+    const { world, progress } = g;
+    world.enterScene('vaneHouse1f', 5, 7, 'up');
+    const cat = world.scene().npcs.find((e) => e.key === 'cat')!;
+    world.enterScene('vaneHouse1f', cat.home.x, cat.home.y, 'up');
+    progress.setFlag('cat_out');
+    world.syncScene(world.scene());
+    expect(world.scene().ents).not.toContain(cat);
+    world.enterScene('vaneHouse1f', 5, 7, 'up');
+    expect(world.scene().ents).toContain(cat);
+  });
+});
+
+describe('演出', () => {
+  it('イベントの中で場面を移り、続きが進む。覆いと色は終わると戻る', () => {
+    g.script.runScript([{ fade: 'out' }, { tint: 'red' }, { warp: 'inn', tx: 6, ty: 8, dir: 'up' }, { set: 'moved' }, { walk: ['up'], who: 'hero' }], null);
+    play(g);
+    for (let i = 0; i < 10; i++) g.effects.updateEffects(0.2);
+    expect(g.world.scene().def.id).toBe('inn');
+    expect(g.world.hero.y).toBe(7);
+    expect(g.progress.hasFlag('moved')).toBe(true);
+    expect([g.effects.fx.cover, g.effects.fx.tint]).toEqual([0, null]);
+  });
+
+  it('曲を変えたイベントが終わると、場面の曲に戻す', () => {
+    const cues: string[] = [];
+    g.script.onScriptMusic((c) => cues.push(c));
+    g.script.runScript([{ music: 'none' }], null);
+    play(g);
+    expect(cues).toEqual(['none', 'scene']);
   });
 });
 

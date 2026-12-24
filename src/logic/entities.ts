@@ -3,13 +3,17 @@
  * 「どこへ歩けるか」は world.ts が決める。
  */
 import { DASH, T } from '../config';
-import type { EntityDef, Look, NpcEvent } from '../data/types';
+import type { Check, EntityDef, EventDef, Form, Look } from '../data/types';
 import { cheats } from './cheats';
 import type { Dir } from './dir';
 
 export interface Entity {
   /** 場面の中で人を区別する名前（"town:3" など。主人公は空） */
   id: string;
+  /** イベントの who で指す名前（主人公は 'hero'） */
+  key: string;
+  /** いる条件（なければいつもいる） */
+  cond?: Check;
   /** 今いるマス */
   x: number;
   y: number;
@@ -33,21 +37,31 @@ export interface Entity {
   spd: number;
   /** ダッシュ中か */
   dash: boolean;
-  home: { x: number; y: number };
+  home: { x: number; y: number; dir: Dir };
   look: Look;
+  forms: Form[];
+  /** どの forms にも当てはまらないときの見た目と動き */
+  base: { look: Look; r: number; spd: number };
   hero: boolean;
   talking: boolean;
   name: string;
   lines: string[][];
-  events: NpcEvent[];
+  events: EventDef[];
 }
 
 export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
+  const { x, y, look, dir = 'down', r = 0, spd = 3 } = o;
   return {
-    dir: 'down',
-    r: 0,
-    spd: 3,
-    ...o,
+    x,
+    y,
+    dir,
+    r,
+    spd,
+    look,
+    base: { look, r, spd },
+    forms: o.forms ?? [],
+    cond: o.if,
+    key: o.hero ? 'hero' : (o.key ?? ''),
     tx: o.x,
     ty: o.y,
     px: o.x * T,
@@ -58,7 +72,7 @@ export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
     li: 0,
     timer: 1 + Math.random() * 2,
     dash: false,
-    home: { x: o.x, y: o.y },
+    home: { x, y, dir },
     hero: !!o.hero,
     talking: false,
     name: o.name ?? '',

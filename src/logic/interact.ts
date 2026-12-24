@@ -2,7 +2,7 @@
  * 主人公の目の前に何があるかを調べ、話す内容を決める。
  */
 import { ITEMS } from '../data/items';
-import type { Step } from '../data/types';
+import type { Reaction, Step } from '../data/types';
 import { DIRS, OPP } from './dir';
 import type { Entity } from './entities';
 import { check, hasFlag, setFlag, talkedFlag } from './progress';
@@ -27,6 +27,9 @@ export function talkTarget(hero: Entity): Entity | null {
   return npc && !npc.moving ? npc : null;
 }
 
+/** ただの文か（そうでなければイベントの並び） */
+export const isPages = (r: Reaction): r is string[] => typeof r[0] === 'string';
+
 export function examine(hero: Entity): Examined | null {
   const npc = talkTarget(hero);
   if (npc) {
@@ -47,7 +50,12 @@ export function examine(hero: Entity): Examined | null {
   const fy = hero.y + dy;
   if (!inside(fx, fy)) return null;
 
-  const found = (pages: string[] | undefined) => (pages ? { name: '', pages, npc: null } : null);
+  const found = (r: Reaction | undefined): Examined | null => {
+    if (!r?.length) return null;
+    if (isPages(r)) return { name: '', pages: r, npc: null };
+    const ev = r.find((e) => check(e.if));
+    return ev ? { name: '', pages: [], npc: null, script: ev.steps } : null;
+  };
 
   // 落ちている物を拾う
   const pk = s.def.pickups?.find((p) => p.x === fx && p.y === fy && !hasFlag(p.flag));

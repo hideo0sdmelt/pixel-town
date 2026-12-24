@@ -12,16 +12,18 @@ import { HERO, START_SCENE } from './data/scenes';
 import type { Warp } from './data/types';
 import { advanceDialog, choosing, dlg, moveChoice, openDialog, updateDialog } from './logic/dialog';
 import { DIRS, type Dir } from './logic/dir';
+import { updateEffects } from './logic/effects';
 import { move } from './logic/entities';
 import { examine } from './logic/interact';
 import { menu, menuActivate, menuBack, menuMove, openMenu } from './logic/menu';
 import { progress, resetProgress } from './logic/progress';
 import { saveGame } from './logic/save';
-import { onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
+import { onScriptMusic, onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
 import { openTitle, title, titleActivate, titleMove, type TitleResult } from './logic/title';
+import { fireEnter, fireStep } from './logic/triggers';
 import { startWarp, updateWarp, warping } from './logic/warp';
-import { enterScene, hero, isSceneId, scene, solid, step, wander, warpAt } from './logic/world';
+import { enterScene, hero, isSceneId, scene, solid, step, syncScene, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
 import { showArea } from './ui/areaBanner';
 import { hideHint, initChoices, renderDialogBox } from './ui/dialogBox';
@@ -45,6 +47,11 @@ function onGesture() {
   syncAmbience();
 }
 
+/** 場面に入ったところで、入ったときのイベントをまだ見ていないか */
+let entered = false;
+/** イベントの途中で場面を移ったので、終わってからセーブするか */
+let saveLater = false;
+
 /** 主人公の目の前のマス */
 function front(): [number, number] {
   const [dx, dy] = DIRS[hero.dir];
@@ -64,6 +71,7 @@ function afterTitle(r: TitleResult) {
   }
   playSfx('ok');
   if (r === 'started') {
+    entered = true;
     sceneAudio();
     showArea(SCENE_NAMES[scene().def.id]);
   }
@@ -134,6 +142,7 @@ initChoices((i) => {
   advanceDialog();
 });
 onScriptSound(playSfx);
+onScriptMusic((cue) => playSong(cue === 'none' ? null : cue === 'scene' ? scene().def.music : cue));
 
 const applySettings = () => setAudio(settings.bgm, settings.se, settings.volume / VOLUME_MAX);
 onSettingsChange(applySettings);
@@ -164,15 +173,28 @@ function loop(ts: number) {
 
   updateDialog(dt);
   textSound();
+  updateEffects(dt);
   updateScript(dt);
   if (updateWarp(dt)) {
     // 場面を移ったら、曲を切り替え、場所の名前を出し、自動でセーブする
     sceneAudio();
     showArea(SCENE_NAMES[scene().def.id]);
+    entered = true;
+    if (scriptRunning()) saveLater = true;
+    else saveGame();
+  }
+  if (saveLater && !scriptRunning()) {
+    saveLater = false;
     saveGame();
   }
+  syncScene(scene());
 
-  const busy = !!title || !!dlg || !!menu || warping() || scriptRunning();
+  const isBusy = () => !!title || !!dlg || !!menu || warping() || scriptRunning();
+  if (entered && !isBusy()) {
+    entered = false;
+    fireEnter();
+  }
+  const busy = isBusy();
   if (busy) {
     clearTap();
   } else if (!hero.moving) {
@@ -186,13 +208,15 @@ function loop(ts: number) {
       else playSfx('bump');
     }
   }
-  hero.dash = dashing();
+  hero.dash = !scriptRunning() && dashing();
 
   // メニューを開いている間は時間を止める
   if (!menu) {
     for (const e of scene().ents) {
       if (!e.hero) wander(e, dt);
+      const walking = e.moving;
       move(e, dt);
+      if (e.hero && walking && !e.moving && !scriptRunning()) fireStep();
     }
   }
 
@@ -247,8 +271,10 @@ function resume(d: Snapshot | null): boolean {
 function start() {
   // ふだんはタイトル画面から。開発中に読み込み直したときだけ、その場から続ける
   // タイトルではタイトルの曲だけ（環境音はなし）。始めたら afterTitle で場面の曲と環境音に切り替わる
-  if (resume(takeSnapshot())) sceneAudio();
-  else {
+  if (resume(takeSnapshot())) {
+    entered = true;
+    sceneAudio();
+  } else {
     openTitle();
     playSong('title');
     setAmbience(null);

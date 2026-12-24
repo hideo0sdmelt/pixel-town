@@ -8,15 +8,16 @@ import { buildInn } from './innTiles';
 import { buildTown, buildTownPieces, type Piece } from './townTiles';
 
 const BUILDERS = { town: buildTown, inn: buildInn, cave: buildCave };
-const cache = new Map<SceneId, HTMLCanvasElement>();
+/** 描いた絵と、そのときの場面の番号（rev）。地図が変わって番号が進んだら描き直す */
+const cache = new Map<SceneId, { rev: number; bg: HTMLCanvasElement }>();
 
 export function backgroundOf(s: Scene): HTMLCanvasElement {
-  let bg = cache.get(s.def.id);
-  if (!bg) {
-    bg = BUILDERS[s.def.tileset](s);
-    cache.set(s.def.id, bg);
+  let c = cache.get(s.def.id);
+  if (c?.rev !== s.rev) {
+    c = { rev: s.rev, bg: BUILDERS[s.def.tileset](s) };
+    cache.set(s.def.id, c);
   }
-  return bg;
+  return c.bg;
 }
 
 /** 人と重なる建物の絵（ない場面もある） */

@@ -19,6 +19,7 @@ const TONES: Partial<Record<SfxId, ToneSfx>> = {
   cancel: { notes: [[74, 0.045], [67, 0.08]], duty: 0.25, vol: 0.08 },
   text: { notes: [[86, 0.018]], duty: 0.5, vol: 0.035 },
   get: { notes: [[72, 0.08], [76, 0.08], [79, 0.08], [84, 0.28]], duty: 0.25, vol: 0.1 },
+  switch: { notes: [[48, 0.04], [60, 0.07]], duty: 0.5, vol: 0.11 },
   save: { notes: [[79, 0.07], [84, 0.07], [88, 0.07], [91, 0.07], [96, 0.26]], duty: 0.125, vol: 0.09 },
 };
 
@@ -39,6 +40,7 @@ export function playSfx(id: SfxId) {
 
   if (id === 'bump') return bump(ac, out, now);
   if (id === 'door') return door(ac, out, now, o.noise);
+  if (id === 'rumble') return rumble(ac, out, now, o.noise);
   const def = TONES[id];
   if (!def) return;
   let t = now + 0.005;
@@ -95,4 +97,21 @@ function door(ac: AudioContext, out: GainNode, t: number, noise: AudioBuffer) {
   osc.connect(g2).connect(out);
   osc.start(t + 0.02);
   osc.stop(t + 0.17);
+}
+
+/** 地響き：低く絞ったノイズを、ゆっくり消す */
+function rumble(ac: AudioContext, out: GainNode, t: number, noise: AudioBuffer) {
+  const src = ac.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const f = ac.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(260, t);
+  f.frequency.exponentialRampToValueAtTime(90, t + 1.4);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.7, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+  src.connect(f).connect(g).connect(out);
+  src.start(t);
+  src.stop(t + 1.55);
 }

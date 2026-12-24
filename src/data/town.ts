@@ -179,8 +179,41 @@ export const TOWN: SceneDef = {
     },
     {
       x: 14, y: 19, name: '男の子', r: 3, look: human('#2b2b3a', '#41a6f6', '#29366f', '#5d4a3a'),
+      // 見た目と動きが変わる例：「へんしん」すると、なべのかぶとに赤い服で走り回る
+      forms: [{ if: { flag: 'boy_hero' }, look: human('#c2d3df', '#e83b3b', '#8a1f2f', '#ffcd75'), spd: 6 }],
+      events: [
+        {
+          if: { flag: 'boy_hero', not: 'boy_plain' },
+          steps: [
+            {
+              ask: ['勇者さま、さんじょう！', '……ねえ、もとの服にもどったほうがいい？'],
+              yes: [{ fade: 'out', color: '#fff', time: 0.15 }, { unset: 'boy_hero' }, { set: 'boy_plain' }, { fade: 'in', time: 0.4 }, { say: ['ふう。かぶと、けっこう重かったんだ。'] }],
+              no: [{ say: ['だよね！ えいっ、やあっ！'] }],
+            },
+          ],
+        },
+        {
+          if: { not: 'boy_plain' },
+          steps: [
+            {
+              ask: ['ぼく、大きくなったら冒険者になるんだ！', 'ねえ、ぼくの「へんしん」、見たい？'],
+              yes: [
+                { say: ['よーし……へーん、しんっ！'] },
+                { turn: ['left', 'up', 'right', 'down', 'left', 'up', 'right', 'down'] },
+                { fade: 'out', color: '#fff', time: 0.15 },
+                { set: 'boy_hero' },
+                { sound: 'get' },
+                { fade: 'in', time: 0.5 },
+                { faceHero: true },
+                { say: ['じゃーん！ なべのかぶとの勇者さま！'] },
+              ],
+              no: [{ say: ['えー。じゃあ、見たくなったら言ってね。'] }],
+            },
+          ],
+        },
+      ],
       lines: [
-        ['ぼく、大きくなったら冒険者になるんだ！', 'そのときは、門番さんも通してくれるよね？'],
+        ['ぼくが冒険者になったら、門番さんも通してくれるよね？'],
         ['木の枝で剣のけいこしてるんだ。えいっ、やあっ！'],
       ],
     },

@@ -248,6 +248,38 @@ function shelf(x: number, y: number) {
   }
 }
 
+/** 横向きの扉（左右の部屋を仕切る壁の途中）。閉まっている */
+function sideDoor(x: number, y: number) {
+  doorway(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 4, Y + 1, 8, 14, K); R(X + 5, Y + 2, 6, 12, '#a8642c'); R(X + 5, Y + 2, 2, 12, '#c98a4b');
+  R(X + 5, Y + 5, 6, 1, '#6b3a1a'); R(X + 5, Y + 10, 6, 1, '#6b3a1a');
+  R(X + 6, Y + 7, 3, 2, '#ffcd75');
+}
+
+/** 扉のない通り口（壁の厚みのぶんの床と、上下の柱） */
+function doorway(x: number, y: number) {
+  floor(x, y);
+  const X = x * T, Y = y * T;
+  R(X, Y, T, 1, '#4a2e14'); R(X, Y + 1, T, 2, '#8f5e36');
+  R(X, Y + 14, T, 2, '#7a4a2a'); R(X, Y + 14, T, 1, '#9a6236');
+}
+
+/** 開いた扉（奥へ開いて、上の柱に寄せてある） */
+function openDoor(x: number, y: number) {
+  doorway(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 2, Y, 13, 5, K); R(X + 3, Y + 1, 11, 3, '#a8642c'); R(X + 3, Y + 1, 11, 1, '#c98a4b'); R(X + 11, Y + 2, 2, 1, '#ffcd75');
+}
+
+/** 木箱 */
+function box(x: number, y: number) {
+  floor(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 1, Y + 2, 14, 13, K); R(X + 2, Y + 3, 12, 11, '#a8642c'); R(X + 2, Y + 3, 12, 3, '#c98a4b');
+  R(X + 2, Y + 6, 12, 1, '#6b4420'); R(X + 2, Y + 10, 12, 1, '#6b4420'); R(X + 7, Y + 7, 2, 7, '#8a5a2b');
+}
+
 const TILES: Record<string, (x: number, y: number) => void> = {
   U: wallFace,
   o: stove,
@@ -263,6 +295,9 @@ const TILES: Record<string, (x: number, y: number) => void> = {
   q: bedFoot,
   p: plant,
   m: exitMat,
+  d: sideDoor,
+  e: openDoor,
+  B: box,
 };
 
 export function buildInn(s: Scene): HTMLCanvasElement {

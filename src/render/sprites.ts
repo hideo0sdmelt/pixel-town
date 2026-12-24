@@ -197,14 +197,14 @@ function makeSprites(look: Look): SpriteSet {
   return human({ ...look.pal });
 }
 
-const cache = new WeakMap<Entity, SpriteSet>();
+const cache = new WeakMap<Look, SpriteSet>();
 
-/** そのキャラの絵（初めて使うときに作る） */
+/** そのキャラの今の見た目の絵（初めて使うときに作る） */
 export function spritesOf(e: Entity): SpriteSet {
-  let s = cache.get(e);
+  let s = cache.get(e.look);
   if (!s) {
     s = makeSprites(e.look);
-    cache.set(e, s);
+    cache.set(e.look, s);
   }
   return s;
 }

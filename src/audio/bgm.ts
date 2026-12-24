@@ -246,8 +246,8 @@ export function unlockAudio() {
   sync();
 }
 
-/** この曲を流す（音がまだ出せなければ、出せるようになったときに流す） */
-export function playSong(id: SongId) {
+/** この曲を流す（音がまだ出せなければ、出せるようになったときに流す）。null なら止める */
+export function playSong(id: SongId | null) {
   wanted = id;
   sync();
 }

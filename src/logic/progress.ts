@@ -12,6 +12,7 @@ export const progress = {
 
 export const hasFlag = (f: string) => progress.flags.has(f);
 export const setFlag = (f: string) => void progress.flags.add(f);
+export const clearFlag = (f: string) => void progress.flags.delete(f);
 
 export const hasItem = (i: ItemId) => progress.items.includes(i);
 
