@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# Claude Code の作業用フォルダ（worktree など）
+.claude/worktrees/

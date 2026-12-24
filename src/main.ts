@@ -4,6 +4,7 @@
 import './style.css';
 import { playSong, setAudio, unlockAudio } from './audio/bgm';
 import { playSfx } from './audio/sfx';
+import { SCENE_NAMES } from './data/sceneNames';
 import { START_SCENE } from './data/scenes';
 import type { Warp } from './data/types';
 import { advanceDialog, choosing, dlg, moveChoice, openDialog, updateDialog } from './logic/dialog';
@@ -12,12 +13,14 @@ import { move, place } from './logic/entities';
 import { examine } from './logic/interact';
 import { menu, menuActivate, menuBack, menuMove, openMenu } from './logic/menu';
 import { progress } from './logic/progress';
+import { saveGame } from './logic/save';
 import { onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
 import { openTitle, title, titleActivate, titleMove, type TitleResult } from './logic/title';
 import { startWarp, updateWarp, warping } from './logic/warp';
 import { enterScene, free, hero, isSceneId, scene, step, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
+import { showArea } from './ui/areaBanner';
 import { hideHint, initChoices, renderDialogBox } from './ui/dialogBox';
 import { clearTap, dashing, initInput, nextDir } from './ui/input';
 import { initMenuView, renderMenu } from './ui/menuView';
@@ -43,7 +46,10 @@ function afterTitle(r: TitleResult) {
     return;
   }
   playSfx('ok');
-  if (r === 'started') playSong(scene().def.music);
+  if (r === 'started') {
+    playSong(scene().def.music);
+    showArea(SCENE_NAMES[scene().def.id]);
+  }
 }
 
 /** A ボタン：タイトル・メニュー・会話の中ならそれを進め、そうでなければ目の前を調べる */
@@ -142,7 +148,12 @@ function loop(ts: number) {
   updateDialog(dt);
   textSound();
   updateScript(dt);
-  if (updateWarp(dt)) playSong(scene().def.music);
+  if (updateWarp(dt)) {
+    // 場面を移ったら、曲を切り替え、場所の名前を出し、自動でセーブする
+    playSong(scene().def.music);
+    showArea(SCENE_NAMES[scene().def.id]);
+    saveGame();
+  }
 
   const busy = !!title || !!dlg || !!menu || warping() || scriptRunning();
   if (busy) {

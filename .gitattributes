@@ -1,0 +1,2 @@
+# 改行コードは LF にそろえる（Windows でもコミットのたびに CRLF の警告が出ないように）
+* text=auto eol=lf

@@ -8,6 +8,7 @@
 import './debug.css';
 import { playSong } from '../audio/bgm';
 import { ITEMS } from '../data/items';
+import { SCENE_NAMES } from '../data/sceneNames';
 import { SCENES } from '../data/scenes';
 import type { Check, ItemId, SceneId, Step } from '../data/types';
 import { cheats } from '../logic/cheats';
@@ -24,7 +25,6 @@ import { mapImage } from '../render/minimap';
 /** ワープ地図の 1 マスの大きさ（ピクセル） */
 const MAP_PX = 8;
 
-const SCENE_LABELS: Record<SceneId, string> = { town: '町', inn: '宿屋の中', riverside: '川べり' };
 const DIR_LABELS = { up: '上', down: '下', left: '左', right: '右' } as const;
 
 type Page = 'warp' | 'flags' | 'items' | 'tools';
@@ -132,7 +132,7 @@ function warpTo(id: SceneId, x: number, y: number) {
   const changed = scene().def.id !== id;
   enterScene(id, x, y, hero.dir);
   if (changed) playSong(sceneById(id).def.music);
-  say(`${SCENE_LABELS[id]} の ${x},${y} へワープしました。`);
+  say(`${SCENE_NAMES[id]} の ${x},${y} へワープしました。`);
 }
 
 function warpPage() {
@@ -143,7 +143,7 @@ function warpPage() {
   const tip = el('p', 'dbg-tip', 'マスをクリックすると、そこへワープします。');
 
   const sceneButtons = (Object.keys(SCENES) as SceneId[]).map((id) => {
-    const b = button(SCENE_LABELS[id], () => {
+    const b = button(SCENE_NAMES[id], () => {
       shown = id;
       draw();
     });
@@ -262,7 +262,7 @@ function showPage(p: Page) {
 
 function updateStatus() {
   const s = scene().def.id;
-  status.textContent = `${SCENE_LABELS[s]} ${hero.x},${hero.y} ${DIR_LABELS[hero.dir]}向き ／ フラグ ${progress.flags.size} ／ 持ち物 ${progress.items.length}`;
+  status.textContent = `${SCENE_NAMES[s]} ${hero.x},${hero.y} ${DIR_LABELS[hero.dir]}向き ／ フラグ ${progress.flags.size} ／ 持ち物 ${progress.items.length}`;
 }
 
 const isOpen = () => panel.hidden === false;

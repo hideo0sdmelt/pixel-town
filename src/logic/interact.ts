@@ -32,8 +32,9 @@ export function examine(hero: Entity): Examined | null {
   if (npc) {
     npc.dir = OPP[hero.dir];
     npc.talking = true;
-    setFlag(talkedFlag(npc.id));
+    // イベントを選んでから「話した」を記録する（初対面だけのイベントを not: 'talked:…' で書けるように）
     const ev = npc.events.find((e) => check(e.if));
+    setFlag(talkedFlag(npc.id));
     if (ev) return { name: npc.name, pages: [], npc, script: ev.steps };
     const pages = npc.lines[npc.li % npc.lines.length];
     npc.li++;
