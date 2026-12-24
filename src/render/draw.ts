@@ -3,6 +3,7 @@
  */
 import { K, T, VH, VW } from '../config';
 import { ITEMS } from '../data/items';
+import { cheats } from '../logic/cheats';
 import { talkTarget } from '../logic/interact';
 import { hasFlag, talkedFlag } from '../logic/progress';
 import { fadeAlpha } from '../logic/warp';
@@ -77,6 +78,19 @@ function pickups(clock: number) {
   }
 }
 
+/** 開発用：マス目と、主人公の座標（デバッグメニューの「マス目と座標」） */
+function grid(W: number, H: number) {
+  ctx.fillStyle = 'rgba(255,255,255,.18)';
+  for (let x = 0; x <= W; x++) ctx.fillRect(x * T - cx, 0, 1, VH);
+  for (let y = 0; y <= H; y++) ctx.fillRect(0, y * T - cy, VW, 1);
+  const label = `${scene().def.id} ${hero.x},${hero.y} ${hero.dir}`;
+  ctx.font = '8px monospace';
+  ctx.textBaseline = 'top';
+  R(2, VH - 12, ctx.measureText(label).width + 4, 10, 'rgba(0,0,0,.7)');
+  ctx.fillStyle = '#9fe4ff';
+  ctx.fillText(label, 4, VH - 11);
+}
+
 /**
  * busy：会話やメニューの最中（吹き出しを出さない）
  * minimap：ミニマップを出すか
@@ -104,6 +118,7 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
   }
 
   if (!busy && !hero.moving) talkBubble(clock);
+  if (cheats.grid) grid(s.W, s.H);
   if (minimap) drawMinimap(ctx, s, hero, VW);
 
   const a = fadeAlpha();

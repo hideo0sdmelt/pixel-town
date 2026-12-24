@@ -4,6 +4,7 @@
 import { HERO, SCENES, START_SCENE } from '../data/scenes';
 import type { Building, SceneDef, SceneId, Warp } from '../data/types';
 import { DIRS, DIR_LIST, type Dir } from './dir';
+import { cheats } from './cheats';
 import { makeEntity, place, type Entity } from './entities';
 import { hasFlag } from './progress';
 
@@ -43,6 +44,9 @@ let current = scenes[START_SCENE];
 /** 今の場面 */
 export const scene = () => current;
 
+/** 場面の状態を id で取り出す（デバッグメニューのワープで使う） */
+export const sceneById = (id: SceneId) => scenes[id];
+
 export const isSceneId = (id: unknown): id is SceneId => typeof id === 'string' && id in scenes;
 
 /** 場面を移り、主人公を (x, y) に置く */
@@ -76,7 +80,8 @@ export function step(e: Entity, d: Dir): boolean {
   const [dx, dy] = DIRS[d];
   const nx = e.x + dx;
   const ny = e.y + dy;
-  if (!free(nx, ny, e)) return false;
+  const ghost = e.hero && cheats.noclip;
+  if (ghost ? !inside(nx, ny) : !free(nx, ny, e)) return false;
   e.tx = nx;
   e.ty = ny;
   e.moving = true;

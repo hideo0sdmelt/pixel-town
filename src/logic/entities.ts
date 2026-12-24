@@ -4,6 +4,7 @@
  */
 import { DASH, T } from '../config';
 import type { EntityDef, Look, NpcEvent } from '../data/types';
+import { cheats } from './cheats';
 import type { Dir } from './dir';
 
 export interface Entity {
@@ -80,7 +81,7 @@ export function place(e: Entity, x: number, y: number, dir: Dir) {
 
 export function move(e: Entity, dt: number) {
   if (!e.moving) return;
-  e.t += dt * e.spd * (e.dash ? DASH : 1);
+  e.t += dt * e.spd * (e.dash ? DASH : 1) * (e.hero && cheats.fast ? 3 : 1);
   if (e.t >= 1) {
     e.x = e.tx;
     e.y = e.ty;

@@ -50,6 +50,15 @@ function readSave(): SaveData | null {
 
 export const hasSave = () => !!readSave();
 
+/** セーブを消す（デバッグメニューから使う） */
+export function deleteSave() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // 保存できない環境なら、もともと何もない
+  }
+}
+
 /** はじめから */
 export function newGame() {
   resetProgress();

@@ -1,0 +1,22 @@
+/* デバッグメニュー（開発者用なので、ゲームの見た目とは分けて素っ気なく） */
+.dbg{position:fixed;top:12px;right:12px;z-index:100;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;
+  background:#101223f2;color:#e6e6f0;border:1px solid #4a4e7a;border-radius:8px;padding:10px 12px;
+  font:13px/1.5 ui-monospace,Consolas,monospace;box-shadow:0 8px 24px #000a}
+.dbg[hidden]{display:none}
+.dbg-head{display:flex;justify-content:space-between;align-items:center}
+.dbg-head strong{color:#ffcd75;letter-spacing:.1em}
+.dbg-status{margin:4px 0 8px;color:#9fe4ff}
+.dbg-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.dbg-btn{background:#2b2d42;color:inherit;border:1px solid #4a4e7a;border-radius:4px;padding:3px 9px;font:inherit;cursor:pointer}
+.dbg-btn:hover{background:#3b3f63}
+.dbg-btn.on{background:#41a6f6;border-color:#41a6f6;color:#101223}
+.dbg-sub .dbg-btn.on{background:#38b764;border-color:#38b764}
+.dbg-note{margin:0 0 6px;min-height:1.5em;color:#ffcd75}
+.dbg h3{margin:10px 0 4px;font-size:12px;color:#c3c1d6;border-bottom:1px solid #33365a}
+.dbg-row{display:grid;grid-template-columns:auto 1fr;column-gap:6px;align-items:center;padding:2px 0;cursor:pointer}
+.dbg-row small{grid-column:2;color:#9a9db8}
+.dbg-bar{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.dbg-map{display:block;width:100%;image-rendering:pixelated;cursor:crosshair;border:1px solid #4a4e7a}
+.dbg-tip{margin:4px 0 0;color:#9a9db8;font-size:12px}
+.dbg-open{position:fixed;right:12px;bottom:12px;z-index:99;background:#101223d9;color:#ffcd75;border:1px solid #4a4e7a;border-radius:4px;padding:4px 10px;font:12px ui-monospace,Consolas,monospace;cursor:pointer;opacity:.7}
+.dbg-open:hover{opacity:1}

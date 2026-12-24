@@ -146,14 +146,12 @@ function loop(ts: number) {
   } else if (!hero.moving) {
     const d = nextDir();
     if (d) {
-      if (step(hero, d)) {
-        hideHint();
-      } else {
-        hero.dir = d;
-        const w = warpAt(...front());
-        if (w) enterWarp(w);
-        else playSfx('bump');
-      }
+      // 入口は先に確かめる（壁抜け中でも扉に入れるように）
+      hero.dir = d;
+      const w = warpAt(...front());
+      if (w) enterWarp(w);
+      else if (step(hero, d)) hideHint();
+      else playSfx('bump');
     }
   }
   hero.dash = dashing();
@@ -196,6 +194,11 @@ function start(d: Snapshot = {}) {
 
 // 開発中だけ、コンソールから状態をのぞけるようにする（npm run build では消える）
 if (import.meta.env.DEV) Object.assign(window, { __game: { hero, scene, progress } });
+
+// デバッグメニュー：開発中は常に、公開版では URL に ?debug を付けたときだけ読み込む
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
+  void import('./debug/debugMenu').then((m) => m.initDebugMenu());
+}
 
 const hot = window.claude?.hot;
 try {

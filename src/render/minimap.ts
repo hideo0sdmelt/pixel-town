@@ -20,24 +20,25 @@ const COLORS: Record<Scene['def']['tileset'], Record<string, string>> = {
 
 const cache = new Map<SceneId, HTMLCanvasElement>();
 
-function build(s: Scene): HTMLCanvasElement {
-  const c = makeCanvas(s.W * PX, s.H * PX);
+/** 場面の全体を、1 マス px ピクセルの色で描いた絵（デバッグメニューのワープ地図でも使う） */
+export function mapImage(s: Scene, px = PX): HTMLCanvasElement {
+  const c = makeCanvas(s.W * px, s.H * px);
   const g = c.getContext('2d')!;
   const colors = COLORS[s.def.tileset];
   for (let y = 0; y < s.H; y++) {
     for (let x = 0; x < s.W; x++) {
       const b = s.bmap[y][x];
-      fill(g, x * PX, y * PX, PX, PX, b ? b.roof[0] : (colors[s.map[y][x]] ?? '#5fb34a'));
+      fill(g, x * px, y * px, px, px, b ? b.roof[0] : (colors[s.map[y][x]] ?? '#5fb34a'));
     }
   }
-  for (const w of s.def.warps) fill(g, w.x * PX, w.y * PX, PX, PX, '#ffe36e');
+  for (const w of s.def.warps) fill(g, w.x * px, w.y * px, px, px, '#ffe36e');
   return c;
 }
 
 export function drawMinimap(ctx: CanvasRenderingContext2D, s: Scene, hero: Entity, view: number) {
   let m = cache.get(s.def.id);
   if (!m) {
-    m = build(s);
+    m = mapImage(s);
     cache.set(s.def.id, m);
   }
   const x = view - m.width - 6;
