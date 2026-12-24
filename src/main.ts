@@ -246,8 +246,13 @@ function resume(d: Snapshot | null): boolean {
 
 function start() {
   // ふだんはタイトル画面から。開発中に読み込み直したときだけ、その場から続ける
-  if (!resume(takeSnapshot())) openTitle();
-  sceneAudio();
+  // タイトルではタイトルの曲だけ（環境音はなし）。始めたら afterTitle で場面の曲と環境音に切り替わる
+  if (resume(takeSnapshot())) sceneAudio();
+  else {
+    openTitle();
+    playSong('title');
+    setAmbience(null);
+  }
   requestAnimationFrame(loop);
 }
 

@@ -117,7 +117,7 @@ export interface Building {
 }
 
 export type SceneId = 'town' | 'inn' | 'riverside' | 'vaneHouse1f' | 'vaneHouse2f' | 'cave';
-export type SongId = 'town' | 'inn' | 'cave';
+export type SongId = 'title' | 'town' | 'inn' | 'cave';
 
 /** そのマスに入ろうとすると、別の場面へ移る（地図の外のマスでもよい。端から外へ出ようとしたときに移る） */
 export interface Warp {

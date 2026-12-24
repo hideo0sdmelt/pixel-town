@@ -37,6 +37,73 @@ export interface Song {
 }
 
 export const SONGS: Record<SongId, Song> = {
+  // タイトル：ト長調、4 拍子。これから歩き出す前の、明るく少し晴れやかな 8 小節。
+  // G → Em → C → D を 2 回、最後は Am → D → G で落ち着かせる
+  title: {
+    bpm: 96,
+    stepsPerBeat: 4,
+    channels: [
+      // メロディ：町より少し太い矩形波で、のびやかに
+      {
+        wave: 'square',
+        duty: 0.25,
+        vol: 0.11,
+        vibrato: 20,
+        echo: { steps: 4, vol: 0.25 },
+        notes: `
+          D4 -  G4 -  B4 -  -  -  D5 -  -  -  B4 -  G4 - |
+          E5 -  -  -  D5 -  B4 -  G4 -  -  -  -  -  .  . |
+          C5 -  -  -  E5 -  C5 -  G4 -  -  -  A4 -  B4 - |
+          A4 -  -  -  -  -  -  -  F#4 - -  -  A4 -  .  . |
+          D5 -  -  -  G5 -  -  -  F#5 - E5 -  D5 -  B4 - |
+          E5 -  -  -  G5 -  E5 -  B4 -  -  -  -  -  .  . |
+          C5 -  B4 -  A4 -  -  -  D5 -  C5 -  A4 -  F#4 - |
+          G4 -  -  -  -  -  -  -  -  -  -  -  .  .  .  . |`,
+      },
+      // 和音の分散：細い矩形波で小さくきらきらと刻む
+      {
+        wave: 'square',
+        duty: 0.125,
+        vol: 0.04,
+        gate: 0.55,
+        sustain: 0.4,
+        notes: `
+          G3 B3 D4 B3 G3 B3 D4 B3 G3 B3 D4 B3 G3 B3 D4 B3 |
+          G3 B3 E4 B3 G3 B3 E4 B3 G3 B3 E4 B3 G3 B3 E4 B3 |
+          G3 C4 E4 C4 G3 C4 E4 C4 G3 C4 E4 C4 G3 C4 E4 C4 |
+          F#3 A3 D4 A3 F#3 A3 D4 A3 F#3 A3 D4 A3 F#3 A3 D4 A3 |
+          G3 B3 D4 B3 G3 B3 D4 B3 G3 B3 D4 B3 G3 B3 D4 B3 |
+          G3 B3 E4 B3 G3 B3 E4 B3 G3 B3 E4 B3 G3 B3 E4 B3 |
+          A3 C4 E4 C4 A3 C4 E4 C4 F#3 A3 D4 A3 F#3 A3 D4 A3 |
+          G3 B3 D4 B3 G3 B3 D4 B3 G3 B3 D4 B3 .  .  .  .  |`,
+      },
+      // ベース：三角波で、1 小節を大きく 2 つ・3 つに歩く
+      {
+        wave: 'triangle',
+        vol: 0.3,
+        gate: 0.8,
+        notes: `
+          G2 -  -  -  -  -  -  -  D3 -  -  -  B2 -  -  - |
+          E2 -  -  -  -  -  -  -  B2 -  -  -  G2 -  -  - |
+          C3 -  -  -  -  -  -  -  G2 -  -  -  E2 -  -  - |
+          D2 -  -  -  -  -  -  -  A2 -  -  -  F#2 - -  - |
+          G2 -  -  -  -  -  -  -  D3 -  -  -  B2 -  -  - |
+          E2 -  -  -  -  -  -  -  B2 -  -  -  G2 -  -  - |
+          A2 -  -  -  E3 -  -  -  D3 -  -  -  A2 -  -  - |
+          G2 -  -  -  -  -  -  -  -  -  -  -  .  .  .  . |`,
+      },
+      // 打楽器：控えめに。4 小節目の終わりで小さな「おかず」
+      {
+        wave: 'noise',
+        vol: 0.04,
+        notes: `
+          k . . . x . . . k . . . x . . . | k . . . x . . . k . . . x . . . |
+          k . . . x . . . k . . . x . . . | k . . . x . . . k . s . s s s s |
+          k . . . x . . . k . . . x . . . | k . . . x . . . k . . . x . . . |
+          k . . . x . . . k . . . x . . . | k . . . . . . . . . . . . . . . |`,
+      },
+    ],
+  },
   // 洞窟：イ短調、4 拍子。ゆっくり、音少なめに。やまびこで広さを出す 8 小節
   cave: {
     bpm: 76,
