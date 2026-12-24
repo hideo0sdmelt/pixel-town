@@ -1,10 +1,14 @@
 /*
  * タイトル画面の状態。表示は ui/titleView.ts が受け持つ。
  */
+import { openSettingsOnly } from './menu';
 import { hasSave, loadGame, newGame } from './save';
 
-export type TitleItem = 'new' | 'continue';
-export const TITLE_ITEMS: TitleItem[] = ['new', 'continue'];
+export type TitleItem = 'new' | 'continue' | 'settings';
+export const TITLE_ITEMS: TitleItem[] = ['new', 'continue', 'settings'];
+
+/** 決定した結果：始まった・選べなかった・設定を開いた */
+export type TitleResult = 'started' | 'refused' | 'settings';
 
 export interface Title {
   cursor: number;
@@ -34,24 +38,30 @@ export function titleMove(delta: number): boolean {
   return true;
 }
 
-/** A ボタン：選んでいるもので始める。選べない項目なら説明を出して false */
-export function titleActivate(): boolean {
-  if (!title) return false;
-  if (TITLE_ITEMS[title.cursor] === 'continue') {
+/** A ボタン：選んでいるものを実行する。設定はタイトルの上に重ねて開く */
+export function titleActivate(): TitleResult {
+  if (!title) return 'refused';
+  const item = TITLE_ITEMS[title.cursor];
+  if (item === 'settings') {
+    title.note = '';
+    openSettingsOnly();
+    return 'settings';
+  }
+  if (item === 'continue') {
     if (!title.canContinue || !loadGame()) {
       title.note = 'セーブがありません';
-      return false;
+      return 'refused';
     }
   } else {
     newGame();
   }
   title = null;
-  return true;
+  return 'started';
 }
 
-/** 項目を直接押したとき。始まったら true */
-export function titleSelect(i: number): boolean {
-  if (!title) return false;
+/** 項目を直接押したとき */
+export function titleSelect(i: number): TitleResult {
+  if (!title) return 'refused';
   title.cursor = i;
   return titleActivate();
 }

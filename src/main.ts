@@ -14,7 +14,7 @@ import { menu, menuActivate, menuBack, menuMove, openMenu } from './logic/menu';
 import { progress } from './logic/progress';
 import { onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
-import { openTitle, title, titleActivate, titleMove } from './logic/title';
+import { openTitle, title, titleActivate, titleMove, type TitleResult } from './logic/title';
 import { startWarp, updateWarp, warping } from './logic/warp';
 import { enterScene, free, hero, isSceneId, scene, step, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
@@ -37,25 +37,26 @@ function enterWarp(w: Warp) {
 }
 
 /** タイトルで決定したあと：始まったら場面の曲に切り替え、選べない項目ならぶつかる音 */
-function afterTitle(started: boolean) {
-  if (!started) {
+function afterTitle(r: TitleResult) {
+  if (r === 'refused') {
     playSfx('bump');
     return;
   }
   playSfx('ok');
-  playSong(scene().def.music);
+  if (r === 'started') playSong(scene().def.music);
 }
 
 /** A ボタン：タイトル・メニュー・会話の中ならそれを進め、そうでなければ目の前を調べる */
 function action() {
   if (warping()) return;
-  if (title) {
-    afterTitle(titleActivate());
-    return;
-  }
+  // メニューを先に見る（タイトルの上に設定を重ねて開いていることがある）
   if (menu) {
     const s = menuActivate();
     if (s) playSfx(s);
+    return;
+  }
+  if (title) {
+    afterTitle(titleActivate());
     return;
   }
   if (dlg) {
@@ -79,11 +80,11 @@ function action() {
 
 /** X・Esc・MENU ボタン：メニューを開く。開いていれば一つ戻る */
 function toggleMenu() {
-  if (title || warping() || dlg || scriptRunning()) return;
+  if (warping() || dlg || scriptRunning()) return;
   if (menu) {
     menuBack();
     playSfx('cancel');
-  } else {
+  } else if (!title) {
     openMenu();
     playSfx('ok');
   }
@@ -91,10 +92,10 @@ function toggleMenu() {
 
 function onDirPress(d: Dir) {
   const delta = d === 'up' ? -1 : d === 'down' ? 1 : 0;
-  if (title) {
-    if (delta && titleMove(delta)) playSfx('cursor');
-  } else if (menu) {
+  if (menu) {
     if (menuMove(d)) playSfx('cursor');
+  } else if (title) {
+    if (delta && titleMove(delta)) playSfx('cursor');
   } else if (dlg && delta) {
     if (moveChoice(delta)) playSfx('cursor');
   }

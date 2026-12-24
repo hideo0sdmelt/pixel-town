@@ -1,16 +1,19 @@
 /*
  * タイトル画面（DOM）。タイトルの状態に合わせて表示を変えるだけ。
  */
-import { TITLE_ITEMS, titleSelect, type Title } from '../logic/title';
+import { menu } from '../logic/menu';
+import { TITLE_ITEMS, titleSelect, type Title, type TitleResult } from '../logic/title';
 
 const panel = document.getElementById('titlePanel')!;
 const list = document.getElementById('titleList')!;
 const note = document.getElementById('titleNote')!;
-const LABELS = { new: 'はじめから', continue: 'つづきから' };
+const LABELS = { new: 'はじめから', continue: 'つづきから', settings: 'せってい' };
 
-/** onPick(started)：項目が押されたとき。started は始まったかどうか */
-export function initTitleView(onPick: (started: boolean) => void) {
+/** onPick：項目が押されたとき、その結果を渡す */
+export function initTitleView(onPick: (r: TitleResult) => void) {
   list.addEventListener('pointerdown', (e) => {
+    // 設定を重ねて開いている間は、下のタイトルは押せない
+    if (menu) return;
     const li = (e.target as HTMLElement).closest<HTMLElement>('li[data-i]');
     if (!li) return;
     e.preventDefault();

@@ -26,6 +26,8 @@ export type MenuRow =
 export interface Menu {
   page: MenuPage;
   cursor: number;
+  /** タイトル画面から設定だけを開いたとき。もどると閉じてタイトルに戻る */
+  settingsOnly?: boolean;
 }
 
 export let menu: Menu | null = null;
@@ -59,6 +61,11 @@ export function openMenu() {
   menu = { page: 'top', cursor: 0 };
 }
 
+/** タイトル画面から、設定のページだけを開く */
+export function openSettingsOnly() {
+  menu = { page: 'settings', cursor: 0, settingsOnly: true };
+}
+
 export function closeMenu() {
   menu = null;
 }
@@ -66,7 +73,7 @@ export function closeMenu() {
 /** B・X・Esc：下のページならいちばん上へ戻り、いちばん上なら閉じる */
 export function menuBack() {
   if (!menu) return;
-  if (menu.page === 'top') closeMenu();
+  if (menu.page === 'top' || menu.settingsOnly) closeMenu();
   else menu = { page: 'top', cursor: TOP.findIndex((r) => r.kind === 'page' && r.page === menu!.page) };
 }
 
