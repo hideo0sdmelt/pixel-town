@@ -7,4 +7,6 @@ export const SCENE_NAMES: Record<SceneId, string> = {
   town: '風見の町',
   inn: '宿屋「やすらぎ亭」',
   riverside: '川べり',
+  vaneHouse1f: '風見鶏の家 1 階',
+  vaneHouse2f: '風見鶏の家 2 階',
 };

@@ -115,7 +115,7 @@ export interface Building {
   window?: string[];
 }
 
-export type SceneId = 'town' | 'inn' | 'riverside';
+export type SceneId = 'town' | 'inn' | 'riverside' | 'vaneHouse1f' | 'vaneHouse2f';
 export type SongId = 'town' | 'inn';
 
 /** そのマスに入ろうとすると、別の場面へ移る（地図の外のマスでもよい。端から外へ出ようとしたときに移る） */

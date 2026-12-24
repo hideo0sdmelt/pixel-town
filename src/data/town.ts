@@ -64,7 +64,7 @@ export const TOWN: SceneDef = {
 
   buildings: [
     // 北の民家（右）：屋根に風見鶏、窓に花箱のある家
-    { x: 17, y: 2, w: 5, h: 4, roof: ['#8a5aa8', '#553a73', '#ab7fc8'], door: 19, vane: true, flowerbox: true, msg: ['民家の扉だ。', '扉の前に、大きな長靴と小さな長靴が並んでいる。'], window: ['窓の花箱で、赤い花がゆれている。', '奥のテーブルに、焼きたてらしいパイが置いてある。'] },
+    { x: 17, y: 2, w: 5, h: 4, roof: ['#8a5aa8', '#553a73', '#ab7fc8'], door: 19, vane: true, flowerbox: true, window: ['窓の花箱で、赤い花がゆれている。', '奥のテーブルに、焼きたてらしいパイが置いてある。'] },
     { x: 2, y: 8, w: 6, h: 4, roof: ['#c0444f', '#7f2836', '#e0636b'], door: 5, icon: 'bed', window: ['窓から中をのぞくと、おかみさんが大きな鍋をかきまぜている。'] },
     { x: 16, y: 8, w: 6, h: 4, roof: ['#3b5dc9', '#29366f', '#5a7fe0'], door: 18, icon: 'pot', msg: ['道具屋の扉だ。', '「本日休業」の札がかかっている。'], window: ['窓の向こうの棚に、薬草のびんがずらりと並んでいる。'] },
     { x: 2, y: 17, w: 5, h: 4, roof: ['#c4743a', '#8a4b22', '#dd935a'], door: 4, chim: true, msg: ['民家の扉だ。', '中から夕飯のいいにおいがする。'], window: ['窓辺に小さな花びんが置いてある。'] },
@@ -74,6 +74,8 @@ export const TOWN: SceneDef = {
   warps: [
     // 西の道の先（川べり）。地図の左端からさらに西へ出ようとすると移る
     { x: -1, y: 12, to: 'riverside', tx: 15, ty: 6, dir: 'left' },
+    // 風見鶏の家の扉
+    { x: 19, y: 5, to: 'vaneHouse1f', tx: 5, ty: 7, dir: 'up' },
     // 宿屋の扉
     { x: 5, y: 11, to: 'inn', tx: 6, ty: 8, dir: 'up' },
   ],

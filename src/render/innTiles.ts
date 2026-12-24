@@ -11,7 +11,7 @@ const R = (x: number, y: number, w: number, h: number, c: string) => fill(g, x, 
 
 /** 地図の外は壁として扱う */
 const ch = (x: number, y: number) => (x >= 0 && y >= 0 && x < sc.W && y < sc.H ? sc.map[y][x] : 'X');
-const isWall = (c: string) => 'XwvF'.includes(c);
+const isWall = (c: string) => 'XwvFoh'.includes(c);
 const isRug = (c: string) => c === 'r' || c === 't';
 
 function floor(x: number, y: number) {
@@ -130,7 +130,52 @@ function exitMat(x: number, y: number) {
   R(X, Y + 12, T, 4, '#2b2d42');
 }
 
+/** 上り階段（壁の段に、奥へ上っていく段々） */
+function stairsUp(x: number, y: number) {
+  const X = x * T, Y = y * T;
+  R(X, Y, T, T, '#2b2d42');
+  R(X, Y, 2, T, '#7a4a2a'); R(X + 14, Y, 2, T, '#7a4a2a');
+  const step = ['#8a5a2b', '#a46e42', '#c08552', '#d49a63'];
+  for (let i = 0; i < 4; i++) { const sy = Y + 1 + i * 4; R(X + 2, sy, 12, 4, step[i]); R(X + 2, sy, 12, 1, '#e0b07a'); }
+}
+
+/** 下り階段（壁の段に、手すりと、下へ続く暗い段々） */
+function stairsDown(x: number, y: number) {
+  const X = x * T, Y = y * T;
+  R(X, Y, T, T, '#1a1c2c');
+  const step = ['#c08552', '#8a5a2b', '#5d3a1e', '#3a2414'];
+  for (let i = 0; i < 4; i++) { const sy = Y + 2 + i * 3; R(X + 2, sy, 12, 3, step[i]); R(X + 2, sy, 12, 1, i === 0 ? '#e0b07a' : '#7a4a2a'); }
+  R(X, Y, 2, T, '#7a4a2a'); R(X + 14, Y, 2, T, '#7a4a2a'); R(X + 2, Y, 12, 2, '#7a4a2a');
+  R(X + 2, Y + 2, 1, 12, '#e0b07a');
+  R(X, Y + 14, T, 2, '#c08552');
+}
+
+/** かまど（壁ぎわの石のかまど。上に鍋） */
+function stove(x: number, y: number) {
+  wallFace(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 2, Y + 4, 12, 12, K); R(X + 3, Y + 5, 10, 10, '#8f8f9c'); R(X + 3, Y + 5, 10, 1, '#c2c3c7');
+  R(X + 5, Y + 9, 6, 6, K); R(X + 6, Y + 11, 4, 4, '#ef7d57'); R(X + 7, Y + 12, 2, 3, '#ffcd75');
+  R(X + 4, Y + 1, 8, 4, K); R(X + 5, Y + 2, 6, 2, '#333c57'); R(X + 6, Y, 1, 1, '#f4f4f4'); R(X + 9, Y - 1, 1, 2, '#f4f4f4');
+}
+
+/** 本棚 */
+function shelf(x: number, y: number) {
+  wallFace(x, y);
+  const X = x * T, Y = y * T;
+  R(X + 1, Y + 1, 14, 15, K); R(X + 2, Y + 2, 12, 13, '#5d3a1e');
+  const cols = ['#b13e53', '#41a6f6', '#38b764', '#ffcd75', '#8a6f9e', '#ef7d57'];
+  for (const sy of [Y + 2, Y + 8]) {
+    for (let i = 0; i < 6; i++) { const h = 4 + ((rnd(x, sy, i) * 2) | 0); R(X + 2 + i * 2, sy + 6 - h - 1, 2, h, cols[(rnd(x, sy, i + 9) * 6) | 0]); }
+    R(X + 2, sy + 5, 12, 1, '#8a4b22');
+  }
+}
+
 const TILES: Record<string, (x: number, y: number) => void> = {
+  U: stairsUp,
+  D: stairsDown,
+  o: stove,
+  h: shelf,
   X: wallTop,
   w: wallFace,
   v: windowWall,
