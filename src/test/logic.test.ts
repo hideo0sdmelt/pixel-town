@@ -133,6 +133,17 @@ describe('イベント', () => {
     expect(talk(g)).toEqual(girl.lines[0]);
   });
 
+  it('B は、選択肢なら「いいえ」で決め、ふつうの会話なら先へ進める', () => {
+    g.script.runScript([{ ask: ['1', '2'], yes: [{ set: 'yes' }], no: [{ set: 'no' }] }], null);
+    g.script.updateScript(0.1);
+    for (let i = 0; i < 20 && g.dialog.dlg; i++) {
+      g.dialog.dlg.n = 1;
+      g.dialog.cancelDialog();
+    }
+    g.script.updateScript(0.1);
+    expect([g.progress.hasFlag('yes'), g.progress.hasFlag('no')]).toEqual([false, true]);
+  });
+
   it('if・give・take・turn がその通りに動く', () => {
     const n = g.world.scene().ents.find((e) => !e.hero)!;
     g.script.runScript(
@@ -343,6 +354,18 @@ describe('セーブとロード', () => {
     expect(g.progress.hasItem('brooch')).toBe(true);
   });
 
+  it('人のいる場所で読み込んだら、その人が隣へよけ、どいたら戻る', () => {
+    const n = g.world.scene().ents.find((e) => !e.hero && !e.r)!;
+    localStorage.setItem('pixel-town:save', JSON.stringify({ v: 1, scene: 'town', x: n.home.x, y: n.home.y, dir: 'up', flags: [], items: [] }));
+    g.save.loadGame();
+    const h = g.world.hero;
+    expect([h.x, h.y]).toEqual([n.home.x, n.home.y]);
+    expect(Math.abs(n.x - h.x) + Math.abs(n.y - h.y)).toBe(1);
+    expect(g.world.solid(n.x, n.y)).toBe(false);
+    g.entities.place(h, 11, 18, 'up');
+    expect(walkHome(g, n)).toEqual([n.home.x, n.home.y, n.home.dir]);
+  });
+
   it('壊れたセーブは無いものとして扱う', () => {
     localStorage.setItem('pixel-town:save', '{壊れた');
     expect(g.save.hasSave()).toBe(false);
@@ -369,6 +392,28 @@ describe('タイトルとメニュー', () => {
     expect(t().note).toBe('');
     expect(g.title.titleActivate()).toBe('started');
     expect(g.title.title).toBeNull();
+  });
+
+  it('セーブがあるときの「はじめから」は確かめてから。やめると元の項目に戻る', () => {
+    g.progress.setFlag('x');
+    g.save.saveGame();
+    g.title.openTitle();
+    expect(g.title.titleSelect(0)).toBe('asked');
+    // カーソルは「やめる」から始まり、動かしても確かめる文は残る
+    expect(g.title.titleItems(g.title.title!)[g.title.title!.cursor]).toBe('cancel');
+    g.title.titleMove(-1);
+    expect(g.title.title!.note).not.toBe('');
+    g.title.titleMove(1);
+    expect(g.title.titleActivate()).toBe('back');
+    expect(g.title.title).toMatchObject({ confirm: false, cursor: 0, note: '' });
+
+    g.title.titleSelect(0);
+    expect(g.title.titleBack()).toBe(true);
+    expect(g.title.titleBack()).toBe(false);
+
+    g.title.titleSelect(0);
+    expect(g.title.titleSelect(0)).toBe('started');
+    expect(g.progress.hasFlag('x')).toBe(false);
   });
 
   it('タイトルの「せってい」は設定だけを開き、もどるとタイトルに戻る', () => {

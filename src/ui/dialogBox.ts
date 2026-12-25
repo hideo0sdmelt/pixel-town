@@ -51,6 +51,20 @@ export function initChoices(onPick: (i: number) => void) {
   });
 }
 
+/**
+ * ゲーム画面を押したとき、会話を進める。選択肢が出ている間は、選択肢そのものを押してもらう。
+ * 押し始めたときに会話が出ていた場合だけ進める（選択肢を押した指で、次の会話まで進めないように）
+ */
+export function initTapToAdvance(isTalking: () => boolean, onTap: () => void) {
+  const screen = box.parentElement!;
+  let armed = false;
+  screen.addEventListener('pointerdown', () => (armed = isTalking() && !choosing()));
+  screen.addEventListener('click', () => {
+    if (armed && isTalking() && !choosing()) onTap();
+    armed = false;
+  });
+}
+
 /** 「A を押すと話す・調べる」の案内を消す */
 export function hideHint() {
   hint.classList.add('gone');

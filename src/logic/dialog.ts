@@ -78,6 +78,15 @@ export function advanceDialog() {
   }
 }
 
+/** B ボタン：選択肢なら最後のもの（いいえ）で決める。そうでなければ A と同じく先へ進める */
+export function cancelDialog() {
+  if (choosing()) {
+    const c = dlg!.choice!;
+    c.cursor = c.options.length - 1;
+  }
+  advanceDialog();
+}
+
 export function updateDialog(dt: number) {
   if (!dlg) return;
   const p = dlg.pages[dlg.i];

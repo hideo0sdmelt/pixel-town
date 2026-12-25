@@ -107,6 +107,14 @@ export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
     e.goingHome = false;
   }
   syncScene(current);
+  // 主人公と同じマスにいる人は隣へよける（その人の元の場所でセーブして読み込んだとき）。主人公がどいたら元の場所へ戻る
+  for (const e of current.ents) {
+    if (e.hero || e.x !== x || e.y !== y) continue;
+    const d = DIR_LIST.find((v) => canStep(e, x, y, v));
+    if (!d) continue;
+    place(e, x + DIRS[d][0], y + DIRS[d][1], e.dir);
+    e.goingHome = true;
+  }
 }
 
 export const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < current.W && y < current.H;

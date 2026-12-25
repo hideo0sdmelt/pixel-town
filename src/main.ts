@@ -10,7 +10,7 @@ import { SCENE_NAMES } from './data/sceneNames';
 import { isItemId } from './data/items';
 import { HERO, START_SCENE } from './data/scenes';
 import type { Warp } from './data/types';
-import { advanceDialog, choosing, dlg, moveChoice, openDialog, updateDialog } from './logic/dialog';
+import { advanceDialog, cancelDialog, choosing, dlg, moveChoice, openDialog, updateDialog } from './logic/dialog';
 import { DIRS, type Dir } from './logic/dir';
 import { updateEffects } from './logic/effects';
 import { move } from './logic/entities';
@@ -20,14 +20,14 @@ import { progress, resetProgress } from './logic/progress';
 import { saveGame } from './logic/save';
 import { onScriptMusic, onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
-import { openTitle, title, titleActivate, titleMove, type TitleResult } from './logic/title';
+import { openTitle, title, titleActivate, titleBack, titleMove, type TitleResult } from './logic/title';
 import { fireEnter, fireStep } from './logic/triggers';
 import { goHome } from './logic/path';
 import { startWarp, updateWarp, warping } from './logic/warp';
 import { enterScene, hero, isSceneId, scene, solid, step, syncScene, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
 import { showArea } from './ui/areaBanner';
-import { hideHint, initChoices, renderDialogBox } from './ui/dialogBox';
+import { hideHint, initChoices, initTapToAdvance, renderDialogBox } from './ui/dialogBox';
 import { clearTap, dashing, initInput, nextDir } from './ui/input';
 import { initMenuView, renderMenu } from './ui/menuView';
 import { initScreenScale } from './ui/screenScale';
@@ -70,7 +70,7 @@ function afterTitle(r: TitleResult) {
     playSfx('bump');
     return;
   }
-  playSfx('ok');
+  playSfx(r === 'back' ? 'cancel' : 'ok');
   if (r === 'started') {
     entered = true;
     sceneAudio();
@@ -122,6 +122,24 @@ function toggleMenu() {
   }
 }
 
+/** B ボタン（X・Esc も、まずこれを試す）：開いているものを 1 つ戻る・断る。戻るものがなければ false */
+function cancel(): boolean {
+  if (warping()) return false;
+  if (menu) {
+    toggleMenu();
+    return true;
+  }
+  if (title) {
+    const back = titleBack();
+    if (back) playSfx('cancel');
+    return back;
+  }
+  if (!dlg) return false;
+  if (choosing()) playSfx('cancel');
+  cancelDialog();
+  return true;
+}
+
 function onDirPress(d: Dir) {
   const delta = d === 'up' ? -1 : d === 'down' ? 1 : 0;
   if (menu) {
@@ -133,7 +151,7 @@ function onDirPress(d: Dir) {
   }
 }
 
-initInput({ onAction: action, onMenu: toggleMenu, onDirPress, onGesture });
+initInput({ onAction: action, onMenu: toggleMenu, onCancel: cancel, onDirPress, onGesture });
 initMenuView(playSfx);
 initTitleView(afterTitle);
 initChoices((i) => {
@@ -142,6 +160,7 @@ initChoices((i) => {
   playSfx('ok');
   advanceDialog();
 });
+initTapToAdvance(() => !!dlg && !menu && !title, action);
 onScriptSound(playSfx);
 onScriptMusic((cue) => playSong(cue === 'none' ? null : cue === 'scene' ? scene().def.music : cue));
 
