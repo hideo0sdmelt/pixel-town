@@ -2,6 +2,7 @@
  * 処理の層のテスト。地図の細かい位置には頼らず、データから探して確かめる。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SCENE_NAMES } from '../data/sceneNames';
 import { freshGame, memoryStorage, npcNamed, play, standFacing, talk, walkHome, type Game } from './helpers';
 
 let g: Game;
@@ -476,33 +477,68 @@ describe('タイトルとメニュー', () => {
     expect(await load()).toBe(true);
   });
 
-  it('メニューの「タイトルへ」：セーブしてもどる・セーブせずにもどる・やめる', () => {
+  it('メニューの「セーブ」は確かめてから。上書きのときは前の記録の場所も出す', () => {
+    const saveRow = g.menu.menuRows('top').findIndex((r) => r.kind === 'save');
+    g.menu.openMenu();
+    g.menu.menuSelect(saveRow);
+    // カーソルは「いいえ」から。まだ記録はないので、上書きの文は出ない
+    expect(g.menu.menu).toMatchObject({ page: 'confirm', cursor: 1, confirm: { pending: 'save' } });
+    expect(g.menu.confirmText('save')).not.toContain('上書き');
+    expect(g.save.hasSave()).toBe(false);
+    // いいえ：セーブせず、いちばん上の「セーブ」に戻る
+    expect(g.menu.menuActivate()).toBe('cancel');
+    expect(g.menu.menu).toEqual({ page: 'top', cursor: saveRow });
+    expect(g.save.hasSave()).toBe(false);
+    // はい：記録する
+    g.menu.menuSelect(saveRow);
+    expect(g.menu.menuSelect(0)).toBe('save');
+    expect(g.save.hasSave()).toBe(true);
+    // 2 回目からは、前の記録の場所を出して上書きを確かめる
+    expect(g.menu.confirmText('save')).toContain('上書き');
+    expect(g.menu.confirmText('save')).toContain(`（${SCENE_NAMES[g.save.savedScene()!]}）`);
+  });
+
+  it('メニューの「タイトルへ」：どれも確かめてから。いいえなら元の項目に戻る', () => {
     const toTitleRow = () => g.menu.menuRows('top').findIndex((r) => r.kind === 'page' && r.page === 'toTitle');
-    const openToTitle = () => {
+    /** タイトルへのページで i 番目を選び、確かめるページを開く */
+    const ask = (i: number) => {
       g.menu.openMenu();
       g.menu.menuSelect(toTitleRow());
       expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 0 });
+      g.menu.menuSelect(i);
+      expect(g.menu.menu).toMatchObject({ page: 'confirm', cursor: 1 });
     };
 
-    // セーブしてもどる：記録してからタイトルを開く（つづきから選べる）
+    // セーブしてもどる：いいえなら何もせず、タイトルへのページのその項目に戻る
     g.progress.setFlag('a');
-    openToTitle();
-    expect(g.menu.menuActivate()).toBe('save');
+    ask(0);
+    expect(g.menu.menuActivate()).toBe('cancel');
+    expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 0 });
+    expect(g.save.hasSave()).toBe(false);
+    expect(g.title.title).toBeNull();
+    // はいなら、記録してからタイトルを開く（つづきから選べる）
+    g.menu.closeMenu();
+    ask(0);
+    expect(g.menu.menuSelect(0)).toBe('save');
     expect(g.menu.menu).toBeNull();
     expect(g.title.title?.canContinue).toBe(true);
     g.title.titleSelect(1);
     expect(g.progress.hasFlag('a')).toBe(true);
 
-    // セーブせずにもどる：記録は前のまま
+    // セーブせずにもどる：B で戻るとそのページに戻る。はいなら、記録は前のまま
     g.progress.setFlag('b');
-    openToTitle();
-    expect(g.menu.menuSelect(1)).toBe('ok');
+    ask(1);
+    g.menu.menuBack();
+    expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 1 });
+    g.menu.menuSelect(1);
+    expect(g.menu.menuSelect(0)).toBe('ok');
     expect(g.title.title).not.toBeNull();
     g.title.titleSelect(1);
     expect(g.progress.hasFlag('b')).toBe(false);
 
     // やめる：タイトルは開かず、いちばん上の「タイトルへ」に戻る
-    openToTitle();
+    g.menu.openMenu();
+    g.menu.menuSelect(toTitleRow());
     expect(g.menu.menuSelect(2)).toBe('cancel');
     expect(g.menu.menu).toEqual({ page: 'top', cursor: toTitleRow() });
     expect(g.title.title).toBeNull();

@@ -3,7 +3,7 @@
  */
 import { ITEMS } from '../data/items';
 import type { SfxId } from '../data/types';
-import { changeSetting, menuRows, menuSelect, PAGE_TITLES, TO_TITLE_NOTE, type Menu, type MenuRow } from '../logic/menu';
+import { changeSetting, confirmText, menuRows, menuSelect, PAGE_TITLES, TO_TITLE_NOTE, type Menu, type MenuRow } from '../logic/menu';
 import { progress } from '../logic/progress';
 import { TEXT_SPEED_LABELS, VOLUME_MAX, type Settings } from '../logic/settings';
 
@@ -62,6 +62,7 @@ export function renderMenu(m: Menu | null, s: Settings) {
   const text =
     m.page === 'items' ? (sel?.kind === 'item' ? ITEMS[sel.item].desc : progress.items.length ? '' : '何も持っていない。')
     : m.page === 'toTitle' ? TO_TITLE_NOTE
+    : m.confirm ? confirmText(m.confirm.pending)
     : '';
   note.textContent = text;
   note.hidden = !text;

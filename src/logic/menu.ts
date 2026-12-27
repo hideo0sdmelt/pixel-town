@@ -5,32 +5,50 @@
  *   せってい  ：メッセージ・BGM・効果音・音量・ミニマップ・いつもダッシュ・もどる
  *   もちもの  ：持っている物・もどる
  *   タイトルへ：セーブしてもどる・セーブせずにもどる・やめる
+ *   かくにん  ：はい・いいえ（セーブ・セーブしてもどる・セーブせずにもどるの前に、1 回確かめる）
+ *
+ * セーブは 1 つしか持てないので、上書きや、セーブせずに戻るのは取り返しがつかない。
+ * そのため、確かめるときのカーソルは「いいえ」から始める
  */
 import { ITEMS } from '../data/items';
+import { SCENE_NAMES } from '../data/sceneNames';
 import type { ItemId, SfxId } from '../data/types';
 import { openDialog } from './dialog';
 import type { Dir } from './dir';
 import { progress } from './progress';
-import { saveGame } from './save';
+import { hasSave, saveGame, savedScene } from './save';
 import { settings, TEXT_SPEEDS, updateSettings } from './settings';
 import { openTitle } from './title';
 
-export type MenuPage = 'top' | 'settings' | 'items' | 'toTitle';
+export type MenuPage = 'top' | 'settings' | 'items' | 'toTitle' | 'confirm';
+
+/** 確かめてから行うこと */
+export type Pending = 'save' | 'saveAndTitle' | 'title';
 
 export type MenuRow =
   | { kind: 'page'; page: Exclude<MenuPage, 'top'>; label: string }
   | { kind: 'save'; label: string }
+  | { kind: 'confirm'; yes: boolean; label: string }
   | { kind: 'close'; label: string }
   | { kind: 'back'; label: string }
   | { kind: 'setting'; key: 'text' | 'bgm' | 'se' | 'volume' | 'minimap' | 'autoDash'; label: string }
   | { kind: 'item'; item: ItemId; label: string }
   | { kind: 'toTitle'; save: boolean; label: string };
 
+/** 確かめているもの：何をするか、「いいえ」で戻るページと項目 */
+export interface Confirm {
+  pending: Pending;
+  page: MenuPage;
+  cursor: number;
+}
+
 export interface Menu {
   page: MenuPage;
   cursor: number;
   /** タイトル画面から設定だけを開いたとき。もどると閉じてタイトルに戻る */
   settingsOnly?: boolean;
+  /** page が 'confirm' のとき、何を確かめているか */
+  confirm?: Confirm;
 }
 
 export let menu: Menu | null = null;
@@ -50,6 +68,11 @@ const TO_TITLE: MenuRow[] = [
   { kind: 'back', label: 'やめる' },
 ];
 
+const CONFIRM: MenuRow[] = [
+  { kind: 'confirm', yes: true, label: 'はい' },
+  { kind: 'confirm', yes: false, label: 'いいえ' },
+];
+
 /** タイトルへ戻るページの下に出す注意 */
 export const TO_TITLE_NOTE = 'セーブしていない進み具合は、セーブせずにもどると消えます。';
 
@@ -63,7 +86,15 @@ const SETTINGS: MenuRow[] = [
   { kind: 'back', label: 'もどる' },
 ];
 
-export const PAGE_TITLES: Record<MenuPage, string> = { top: 'メニュー', settings: 'せってい', items: 'もちもの', toTitle: 'タイトルへ' };
+export const PAGE_TITLES: Record<MenuPage, string> = { top: 'メニュー', settings: 'せってい', items: 'もちもの', toTitle: 'タイトルへ', confirm: 'かくにん' };
+
+/** 確かめるときに出す文。上書きになるセーブでは、前の記録がどこのものかも出す */
+export function confirmText(p: Pending): string {
+  if (p === 'title') return 'セーブしていない進み具合は消えます。セーブせずに、タイトルへもどりますか？';
+  const prev = savedScene();
+  const head = hasSave() ? `前の記録${prev ? `（${SCENE_NAMES[prev]}）` : ''}に上書きします。` : '';
+  return head + (p === 'save' ? 'セーブしますか？' : 'セーブして、タイトルへもどりますか？');
+}
 
 /** タイトルへ戻ったときに呼ぶ（曲をタイトルの曲に替えるなど。main.ts が渡す） */
 let backToTitleHook: () => void = () => {};
@@ -76,6 +107,7 @@ export function menuRows(page: MenuPage): MenuRow[] {
   if (page === 'top') return TOP;
   if (page === 'settings') return SETTINGS;
   if (page === 'toTitle') return TO_TITLE;
+  if (page === 'confirm') return CONFIRM;
   return [...progress.items.map((item): MenuRow => ({ kind: 'item', item, label: ITEMS[item].name })), { kind: 'back', label: 'もどる' }];
 }
 
@@ -96,6 +128,7 @@ export function closeMenu() {
 export function menuBack() {
   if (!menu) return;
   if (menu.page === 'top' || menu.settingsOnly) closeMenu();
+  else if (menu.confirm) menu = { page: menu.confirm.page, cursor: menu.confirm.cursor };
   else menu = { page: 'top', cursor: TOP.findIndex((r) => r.kind === 'page' && r.page === menu!.page) };
 }
 
@@ -122,12 +155,15 @@ export function menuActivate(): SfxId | null {
     case 'page':
       menu = { page: row.page, cursor: 0 };
       return 'ok';
-    case 'save': {
-      closeMenu();
-      const ok = saveGame();
-      openDialog('', ok ? ['ここまでの冒険を記録しました。'] : ['記録できませんでした。', 'ブラウザの設定で、保存が止められているかもしれません。']);
-      return ok ? 'save' : 'cancel';
-    }
+    case 'save':
+      ask('save');
+      return 'ok';
+    case 'confirm':
+      if (!row.yes) {
+        menuBack();
+        return 'cancel';
+      }
+      return run(menu.confirm!.pending);
     case 'close':
       closeMenu();
       return 'cancel';
@@ -139,17 +175,33 @@ export function menuActivate(): SfxId | null {
       return 'ok';
     case 'item':
       return null;
-    case 'toTitle': {
-      closeMenu();
-      if (row.save && !saveGame()) {
-        openDialog('', ['記録できなかったので、タイトルへはもどりません。', 'ブラウザの設定で、保存が止められているかもしれません。']);
-        return 'cancel';
-      }
-      openTitle();
-      backToTitleHook();
-      return row.save ? 'save' : 'ok';
-    }
+    case 'toTitle':
+      ask(row.save ? 'saveAndTitle' : 'title');
+      return 'ok';
   }
+}
+
+/** 確かめるページを開く。カーソルは「いいえ」から */
+function ask(pending: Pending) {
+  if (!menu) return;
+  menu = { page: 'confirm', cursor: CONFIRM.findIndex((r) => r.kind === 'confirm' && !r.yes), confirm: { pending, page: menu.page, cursor: menu.cursor } };
+}
+
+/** 確かめたことを行う。鳴らす効果音を返す */
+function run(pending: Pending): SfxId {
+  closeMenu();
+  if (pending !== 'title' && !saveGame()) {
+    const why = 'ブラウザの設定で、保存が止められているかもしれません。';
+    openDialog('', pending === 'save' ? ['記録できませんでした。', why] : ['記録できなかったので、タイトルへはもどりません。', why]);
+    return 'cancel';
+  }
+  if (pending === 'save') {
+    openDialog('', ['ここまでの冒険を記録しました。']);
+    return 'save';
+  }
+  openTitle();
+  backToTitleHook();
+  return pending === 'saveAndTitle' ? 'save' : 'ok';
 }
 
 /** 項目を直接押したとき */
