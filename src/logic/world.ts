@@ -52,7 +52,7 @@ function buildScene(def: SceneDef): Scene {
 }
 
 /**
- * フラグや持ち物に合わせて、場面の地図・いる人・見た目を直す。
+ * フラグや持ち物に合わせて、場面の地図・いる人・人の様子（forms）を直す。
  * 場面に入ったとき、イベントでフラグや持ち物が変わったとき、毎フレームに呼ぶ
  */
 export function syncScene(s: Scene) {
@@ -61,6 +61,16 @@ export function syncScene(s: Scene) {
     s.state = state;
     s.map = buildMap(s.def);
     s.rev++;
+  }
+  for (const e of s.npcs) {
+    const f = e.forms.find((v) => check(v.if));
+    e.look = f?.look ?? e.base.look;
+    e.r = f?.r ?? e.base.r;
+    e.spd = f?.spd ?? e.base.spd;
+    e.lines = f?.lines ?? e.base.lines;
+    const home = f?.home ?? e.base.home;
+    if (home !== e.home) e.homeMoved = true;
+    e.home = home;
   }
   const here = new Set(s.ents);
   s.ents = [
@@ -73,12 +83,6 @@ export function syncScene(s: Scene) {
       return !(s === current && [[hero.x, hero.y], [hero.tx, hero.ty]].some(([x, y]) => x === e.x && y === e.y));
     }),
   ];
-  for (const e of s.npcs) {
-    const f = e.forms.find((v) => check(v.if));
-    e.look = f?.look ?? e.base.look;
-    e.r = f?.r ?? e.base.r;
-    e.spd = f?.spd ?? e.base.spd;
-  }
 }
 
 /** 今の場面（全場面を作り終えたら入れる） */
@@ -100,13 +104,13 @@ export const isSceneId = (id: unknown): id is SceneId => typeof id === 'string' 
 export function enterScene(id: SceneId, x: number, y: number, dir: Dir) {
   current = scenes[id];
   place(hero, x, y, dir);
-  // 戻る途中で場面を出ていた人は、もう戻ったことにする
-  for (const e of current.npcs) {
-    if (!e.goingHome) continue;
-    place(e, e.home.x, e.home.y, e.home.dir);
-    e.goingHome = false;
-  }
   syncScene(current);
+  // 戻る途中で場面を出ていた人は、もう戻ったことにする。元の場所が変わった人も、新しい場所に置く
+  for (const e of current.npcs) {
+    if (!e.goingHome && !e.homeMoved) continue;
+    place(e, e.home.x, e.home.y, e.home.dir);
+    e.goingHome = e.homeMoved = false;
+  }
   // 主人公と同じマスにいる人は隣へよける（その人の元の場所でセーブして読み込んだとき）。主人公がどいたら元の場所へ戻る
   for (const e of current.ents) {
     if (e.hero || e.x !== x || e.y !== y) continue;

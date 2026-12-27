@@ -99,12 +99,15 @@ export type Trigger = EventDef &
     | /** 主人公がこのどれかのマスを踏んだとき */ { on: 'step'; at: [x: number, y: number][] }
   );
 
-/** 条件が当てはまる間だけ、見た目や動きを変える */
+/** 条件が当てはまる間だけ、見た目・動き・元の場所・セリフを変える */
 export interface Form {
   if: Check;
   look?: Look;
   r?: number;
   spd?: number;
+  /** 元の場所と向き。その場では動かないので、イベントの { goto: 'home' } で歩かせる（場面に入り直すと、もうそこにいる） */
+  home?: { x: number; y: number; dir: Dir };
+  lines?: string[][];
 }
 
 /** 条件が当てはまる間だけ、地図のマスを置き換える（記号, x, y） */
@@ -126,7 +129,7 @@ export interface EntityDef {
   key?: string;
   /** 条件が当てはまる間だけ、その場所にいる */
   if?: Check;
-  /** 条件つきの見た目・動き。上から順に、当てはまる最初のものを使う */
+  /** 条件つきの見た目・動き・元の場所・セリフ。上から順に、当てはまる最初のものを使う */
   forms?: Form[];
   x: number;
   y: number;

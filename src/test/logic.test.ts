@@ -238,6 +238,47 @@ describe('条件で変わる町', () => {
     expect(firstStep(world.hero, (x, y) => x === ax && y === ay + 1)).not.toBeNull();
   });
 
+  it('洞窟のレバー：男は通り道をあけてレバーの隣へ移り、セリフも変わる。はじめからにすると戻る', async () => {
+    const { world, save } = g;
+    const { firstStep } = await import('../logic/path');
+    world.enterScene('cave', 6, 8, 'up');
+    const digger = world.scene().ents.find((e) => e.key === 'digger')!;
+    const before = [digger.x, digger.y, digger.dir];
+    const lines = digger.lines;
+    const [lx, ly] = tile('L');
+    for (const d of ['up', 'left'] as const) {
+      // レバーの下からでも右（男の行き先）からでも倒せる
+      const [x, y] = d === 'up' ? [lx, ly + 1] : [lx + 1, ly];
+      world.enterScene('cave', x, y, d);
+      talk(g, [0]);
+      g.entities.place(world.hero, 6, 7, 'up');
+      expect(walkHome(g, digger)).toEqual([lx + 1, ly, 'left']);
+      expect(digger.lines).not.toBe(lines);
+      // 話しても、初対面のあいさつは出ない
+      world.enterScene('cave', lx + 2, ly, 'left');
+      expect(digger.lines).toContainEqual(talk(g));
+
+      // 男がいても、歩けるマスのどこからでも出口の前まで行ける（閉じ込められない）
+      for (let y = 0; y < world.scene().H; y++)
+        for (let x = 0; x < world.scene().W; x++) {
+          if (!world.free(x, y, world.hero)) continue;
+          g.entities.place(world.hero, x, y, 'up');
+          expect(firstStep(world.hero, (gx, gy) => gx === 6 && gy === 8), `${x},${y}`).not.toBeNull();
+        }
+
+      // 読み込んでも同じ場所にいて、はじめからにすると最初の場所に戻る
+      world.enterScene('cave', 6, 8, 'up');
+      save.saveGame();
+      save.newGame();
+      world.enterScene('cave', 6, 8, 'up');
+      expect([digger.x, digger.y, digger.dir]).toEqual(before);
+      expect(digger.lines).toBe(lines);
+      save.loadGame();
+      expect([digger.x, digger.y, digger.dir]).toEqual([lx + 1, ly, 'left']);
+      save.newGame();
+    }
+  });
+
   it('宿屋の地図：調べると行商人が隣まで来て話し、元の場所に戻る', () => {
     const { world } = g;
     world.enterScene('inn', 6, 8, 'up');

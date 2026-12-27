@@ -7,6 +7,12 @@ import type { Check, EntityDef, EventDef, Form, Look } from '../data/types';
 import { cheats } from './cheats';
 import type { Dir } from './dir';
 
+interface Home {
+  x: number;
+  y: number;
+  dir: Dir;
+}
+
 export interface Entity {
   /** 場面の中で人を区別する名前（"town:3" など。主人公は空） */
   id: string;
@@ -39,11 +45,13 @@ export interface Entity {
   rush: number;
   /** ダッシュ中か */
   dash: boolean;
-  home: { x: number; y: number; dir: Dir };
+  home: Home;
+  /** 元の場所が forms で変わったか。次に場面に入ったとき、新しい場所に置き直す */
+  homeMoved: boolean;
   look: Look;
   forms: Form[];
-  /** どの forms にも当てはまらないときの見た目と動き */
-  base: { look: Look; r: number; spd: number };
+  /** どの forms にも当てはまらないときの見た目・動き・元の場所・セリフ */
+  base: { look: Look; r: number; spd: number; home: Home; lines: string[][] };
   hero: boolean;
   talking: boolean;
   /** イベントのあと、自分で元の場所へ戻っている途中か */
@@ -54,7 +62,8 @@ export interface Entity {
 }
 
 export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
-  const { x, y, look, dir = 'down', r = 0, spd = 3 } = o;
+  const { x, y, look, dir = 'down', r = 0, spd = 3, lines = [] } = o;
+  const home = { x, y, dir };
   return {
     x,
     y,
@@ -62,7 +71,7 @@ export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
     r,
     spd,
     look,
-    base: { look, r, spd },
+    base: { look, r, spd, home, lines },
     forms: o.forms ?? [],
     cond: o.if,
     key: o.hero ? 'hero' : (o.key ?? ''),
@@ -77,12 +86,13 @@ export function makeEntity(o: EntityDef & { hero?: boolean }): Entity {
     timer: 1 + Math.random() * 2,
     rush: 1,
     dash: false,
-    home: { x, y, dir },
+    home,
+    homeMoved: false,
     hero: !!o.hero,
     talking: false,
     goingHome: false,
     name: o.name ?? '',
-    lines: o.lines ?? [],
+    lines,
     events: o.events ?? [],
     id: '',
   };
