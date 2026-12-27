@@ -27,7 +27,7 @@ import { startWarp, updateWarp, warping } from './logic/warp';
 import { enterScene, hero, isSceneId, scene, solid, step, syncScene, wander, warpAt } from './logic/world';
 import { draw, initRenderer } from './render/draw';
 import { showArea } from './ui/areaBanner';
-import { hideHint, initChoices, initTapToAdvance, renderDialogBox } from './ui/dialogBox';
+import { hideHint, initChoices, initScreenTap, renderDialogBox, type TapMode } from './ui/dialogBox';
 import { clearTap, dashing, initInput, nextDir } from './ui/input';
 import { initMenuView, renderMenu } from './ui/menuView';
 import { initScreenScale } from './ui/screenScale';
@@ -160,7 +160,13 @@ initChoices((i) => {
   playSfx('ok');
   advanceDialog();
 });
-initTapToAdvance(() => !!dlg && !menu && !title, action);
+/** ゲーム画面を押したとき、A の代わりにしてよい場面か。項目を選ぶ場面では、項目そのものを押してもらう */
+function tapMode(): TapMode {
+  if (title || menu || choosing()) return null;
+  if (dlg) return 'talk';
+  return warping() || scriptRunning() ? null : 'field';
+}
+initScreenTap(tapMode, action);
 onScriptSound(playSfx);
 onScriptMusic((cue) => playSong(cue === 'none' ? null : cue === 'scene' ? scene().def.music : cue));
 
@@ -228,7 +234,8 @@ function loop(ts: number) {
       else playSfx('bump');
     }
   }
-  hero.dash = !scriptRunning() && dashing();
+  // 「いつもダッシュ」のときは、B や Shift を押している間だけ歩く
+  hero.dash = !scriptRunning() && dashing() !== settings.autoDash;
 
   // メニューを開いている間は時間を止める
   if (!menu) {

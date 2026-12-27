@@ -4,7 +4,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DotGothic16"
 main{max-width:860px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;align-items:center;gap:14px}
 h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:8px 0 0;font-weight:400;letter-spacing:.06em}
 .lead{margin:0;text-align:center;color:var(--sub);max-width:34em}
-.console{width:fit-content;max-width:100%;background:var(--body);border-radius:22px 22px 64px 22px;padding:18px 18px 24px;box-shadow:0 8px 0 var(--edge),0 24px 40px #0008}
+/* 長押しや連打で、矢印や会話の文字が選択されたり、長押しメニューが出たりしないようにする */
+.console{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:fit-content;max-width:100%;background:var(--body);border-radius:22px 22px 64px 22px;padding:18px 18px 24px;box-shadow:0 8px 0 var(--edge),0 24px 40px #0008}
 /* 大きさは ui/screenScale.ts が決める（ドットがそろう整数の倍率）。下の幅は読み込みが終わるまでの仮 */
 .screen{touch-action:manipulation;position:relative;background:#111;border:6px solid var(--dark);border-radius:10px;overflow:hidden;width:min(100%,524px);aspect-ratio:4/3}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -16,8 +17,9 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 #more{position:absolute;right:12px;bottom:4px;animation:blink 1s steps(2) infinite}
 #more[hidden]{display:none}
 @keyframes blink{50%{opacity:0}}
-#hint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#14162bd9;border-radius:6px;padding:4px 12px;font-size:clamp(13px,2.2vw,16px);white-space:nowrap;transition:opacity .6s}
+#hint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#14162bd9;border-radius:6px;padding:4px 12px;font-size:clamp(13px,2.2vw,16px);width:max-content;max-width:94%;text-align:center;transition:opacity .6s}
 #hint.gone{opacity:0}
+#hint .nb{white-space:nowrap}
 /* 操作の案内は、指で操作する画面では画面のボタン、そうでなければキーの名前で出す（.keys と同じ条件） */
 #hint .touch{display:none}
 @media (hover:none) and (pointer:coarse){#hint .key{display:none}#hint .touch{display:inline}}
@@ -45,6 +47,9 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 #menuBtn{background:var(--dark);color:var(--sub);border:0;border-radius:999px;padding:5px 16px;font:inherit;font-size:13px;letter-spacing:.12em;box-shadow:0 3px 0 #1a1b2b;touch-action:none}
 #menuPanel{position:absolute;top:5%;right:4%;width:min(64%,320px);background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:6px 10px 10px;font-size:clamp(14px,2.6vw,20px);line-height:1.6}
 #menuPanel[hidden]{display:none}
+/* 狭い画面（スマホ）では、設定の全部の項目が入るように詰める。それでも入らないときは、中で送れるようにする */
+#menuPanel{max-height:90%;overflow-y:auto}
+@media(max-width:600px){#hint{font-size:12px;padding:4px 8px}#menuPanel{width:min(76%,260px);font-size:13px;line-height:1.35;padding:4px 8px 6px}#menuPanel .pick li{padding-top:1px;padding-bottom:1px}}
 #menuPanel h2{margin:0 0 2px;font-size:.85em;font-weight:400;color:var(--body)}
 /* 選べる項目の並び（メニュー・選択肢・タイトル） */
 .pick{list-style:none;margin:0;padding:0}

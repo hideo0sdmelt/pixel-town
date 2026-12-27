@@ -2,7 +2,7 @@
  * メニューの状態（どのページの、どの項目を選んでいるか）。表示は ui/menuView.ts が受け持つ。
  *
  *   いちばん上：もちもの・セーブ・せってい・とじる
- *   せってい  ：メッセージ・BGM・効果音・音量・ミニマップ・もどる
+ *   せってい  ：メッセージ・BGM・効果音・音量・ミニマップ・いつもダッシュ・もどる
  *   もちもの  ：持っている物・もどる
  */
 import { ITEMS } from '../data/items';
@@ -20,7 +20,7 @@ export type MenuRow =
   | { kind: 'save'; label: string }
   | { kind: 'close'; label: string }
   | { kind: 'back'; label: string }
-  | { kind: 'setting'; key: 'text' | 'bgm' | 'se' | 'volume' | 'minimap'; label: string }
+  | { kind: 'setting'; key: 'text' | 'bgm' | 'se' | 'volume' | 'minimap' | 'autoDash'; label: string }
   | { kind: 'item'; item: ItemId; label: string };
 
 export interface Menu {
@@ -45,6 +45,7 @@ const SETTINGS: MenuRow[] = [
   { kind: 'setting', key: 'se', label: '効果音' },
   { kind: 'setting', key: 'volume', label: '音量' },
   { kind: 'setting', key: 'minimap', label: 'ミニマップ' },
+  { kind: 'setting', key: 'autoDash', label: 'いつもダッシュ' },
   { kind: 'back', label: 'もどる' },
 ];
 
@@ -132,7 +133,7 @@ export function menuSelect(i: number): SfxId | null {
  * wrap なら最後の次は最初に戻る（A ボタンで順に回すとき）
  */
 export function changeSetting(key: Extract<MenuRow, { kind: 'setting' }>['key'], delta: number, wrap: boolean) {
-  if (key === 'bgm' || key === 'se' || key === 'minimap') updateSettings({ [key]: !settings[key] });
+  if (key === 'bgm' || key === 'se' || key === 'minimap' || key === 'autoDash') updateSettings({ [key]: !settings[key] });
   else if (key === 'volume') updateSettings({ volume: settings.volume + delta });
   else {
     const n = TEXT_SPEEDS.length;

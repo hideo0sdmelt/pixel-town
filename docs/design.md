@@ -75,6 +75,8 @@ src/
 
 メニューをタイトルより先に見るのは、タイトルの上に設定ページを重ねて開くことがあるためです。
 
+ゲーム画面を押したときも同じ `action()` を呼びます（`tapMode()`・`initScreenTap()`）。片手でも届くようにするためで、端末では分けていません。タイトル・メニュー・選択肢では、項目そのものを押してもらうので働きません。
+
 ### B ボタン（`cancel()`）
 
 メニューなら 1 つ戻る → タイトルで「はじめから」を確かめているなら、やめる → 会話なら、選択肢は「いいえ」で決め、ふつうの会話は先へ進める。どれでもなければ何もしない（ダッシュとして使う）。X・Esc も先にこれを試し、戻るものがなければメニューを開きます。
@@ -180,7 +182,7 @@ src/
 
 | キー | 中身 |
 |---|---|
-| `pixel-town:settings` | 設定：`bgm`・`se`（オン・オフ）、`volume`（0〜10）、`minimap`、`textSpeed`（`slow`・`normal`・`fast`・`instant`） |
+| `pixel-town:settings` | 設定：`bgm`・`se`（オン・オフ）、`volume`（0〜10）、`minimap`、`textSpeed`（`slow`・`normal`・`fast`・`instant`）、`autoDash` |
 | `pixel-town:save` | セーブ：`{ v: 1, scene, x, y, dir, flags: string[], items: string[] }` |
 
 ### 6.2 セーブとロード（`save.ts`）

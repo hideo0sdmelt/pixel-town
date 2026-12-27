@@ -164,6 +164,14 @@ export function initInput(h: InputHandlers) {
   addEventListener('pointerdown', () => h.onGesture(), { capture: true });
 
   const releasePad = initPad();
+  // iPhone では、選択できない所を長押ししても近くの文字が選択されることがあるので、ボタンの上では長押しそのものを止める
+  document.querySelector('.console')!.addEventListener(
+    'touchstart',
+    (e) => {
+      if ((e.target as HTMLElement).closest('.dpad, .ab button, #menuBtn')) e.preventDefault();
+    },
+    { passive: false },
+  );
   holdButton(document.getElementById('dash')!, () => {
     dashButton = true;
     h.onCancel();

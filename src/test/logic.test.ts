@@ -425,6 +425,16 @@ describe('タイトルとメニュー', () => {
     expect(g.title.title).not.toBeNull();
   });
 
+  it('「いつもダッシュ」は初めはオフで、切り替えると次に開いたときも残る', async () => {
+    const { changeSetting } = g.menu;
+    const load = async () => (await import('../logic/settings')).settings.autoDash;
+    expect(await load()).toBe(false);
+    changeSetting('autoDash', 1, true);
+    expect(await load()).toBe(true);
+    g = await freshGame();
+    expect(await load()).toBe(true);
+  });
+
   it('メニューの下のページから戻ると、いちばん上のその項目に戻る', () => {
     g.menu.openMenu();
     const rows = g.menu.menuRows('top');

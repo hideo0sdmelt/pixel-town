@@ -51,17 +51,21 @@ export function initChoices(onPick: (i: number) => void) {
   });
 }
 
+/** ゲーム画面を押したら何になるか。talk：会話を進める　field：目の前に話しかける・調べる　null：何もしない */
+export type TapMode = 'talk' | 'field' | null;
+
 /**
- * ゲーム画面を押したとき、会話を進める。選択肢が出ている間は、選択肢そのものを押してもらう。
- * 押し始めたときに会話が出ていた場合だけ進める（選択肢を押した指で、次の会話まで進めないように）
+ * ゲーム画面を押したら、A ボタンと同じにする（片手でも届くように）。
+ * 押し始めと離したときで場面が同じときだけ働く。項目を押してタイトルやメニューが閉じた指で、続けて話しかけたりしないように、
+ * 押し始めの場面は、項目の処理より先（capture）に見ておく
  */
-export function initTapToAdvance(isTalking: () => boolean, onTap: () => void) {
+export function initScreenTap(mode: () => TapMode, onTap: () => void) {
   const screen = box.parentElement!;
-  let armed = false;
-  screen.addEventListener('pointerdown', () => (armed = isTalking() && !choosing()));
+  let started: TapMode = null;
+  screen.addEventListener('pointerdown', () => (started = mode()), { capture: true });
   screen.addEventListener('click', () => {
-    if (armed && isTalking() && !choosing()) onTap();
-    armed = false;
+    if (started && started === mode()) onTap();
+    started = null;
   });
 }
 
