@@ -18,7 +18,7 @@ import { collectFlags } from '../logic/flags';
 import { dlg } from '../logic/dialog';
 import { menu } from '../logic/menu';
 import { giveItem, hasFlag, hasItem, progress, resetProgress, setFlag, takeItem, talkedFlag } from '../logic/progress';
-import { deleteSave } from '../logic/save';
+import { deleteSave, deleteSuspend } from '../logic/save';
 import { scriptRunning } from '../logic/script';
 import { title } from '../logic/title';
 import { warping } from '../logic/warp';
@@ -228,7 +228,8 @@ function toolsPage() {
     }),
     button('セーブを消す', () => {
       deleteSave();
-      say('セーブを消しました。');
+      deleteSuspend();
+      say('セーブと中断データを消しました。');
     }),
   );
   body.append(...rows.map((r) => r.row), el('h3', '', 'やり直し'), bar);

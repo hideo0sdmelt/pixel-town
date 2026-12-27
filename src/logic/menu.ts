@@ -4,11 +4,12 @@
  *   いちばん上：もちもの・セーブ・せってい・タイトルへ・とじる
  *   せってい  ：メッセージ・BGM・効果音・音量・ミニマップ・いつもダッシュ・もどる
  *   もちもの  ：持っている物・もどる
- *   タイトルへ：セーブしてもどる・セーブせずにもどる・やめる
- *   かくにん  ：はい・いいえ（セーブ・セーブしてもどる・セーブせずにもどるの前に、1 回確かめる）
+ *   タイトルへ：セーブしてもどる・そのままもどる・やめる
+ *   かくにん  ：はい・いいえ（前のセーブに上書きするときだけ、1 回確かめる）
  *
- * セーブは 1 つしか持てないので、上書きや、セーブせずに戻るのは取り返しがつかない。
- * そのため、確かめるときのカーソルは「いいえ」から始める
+ * セーブは 1 つしか持てず、上書きすると前の地点には戻れなくなるので、上書きのときだけ確かめる。
+ * ふつうは上書きしたくて押すので、カーソルは「はい」から始める。
+ * 「そのままもどる」は中断データを書くだけで、セーブには触れないので確かめない
  */
 import { ITEMS } from '../data/items';
 import { SCENE_NAMES } from '../data/sceneNames';
@@ -16,14 +17,14 @@ import type { ItemId, SfxId } from '../data/types';
 import { openDialog } from './dialog';
 import type { Dir } from './dir';
 import { progress } from './progress';
-import { hasSave, saveGame, savedScene } from './save';
+import { formatAt, hasSave, saveGame, slotInfo, suspendGame } from './save';
 import { settings, TEXT_SPEEDS, updateSettings } from './settings';
 import { openTitle } from './title';
 
 export type MenuPage = 'top' | 'settings' | 'items' | 'toTitle' | 'confirm';
 
 /** 確かめてから行うこと */
-export type Pending = 'save' | 'saveAndTitle' | 'title';
+export type Pending = 'save' | 'saveAndTitle';
 
 export type MenuRow =
   | { kind: 'page'; page: Exclude<MenuPage, 'top'>; label: string }
@@ -64,7 +65,7 @@ const TOP: MenuRow[] = [
 /** タイトルへ戻るとき。ほとんどはセーブしたいはずなので、セーブしてもどるを先に置く */
 const TO_TITLE: MenuRow[] = [
   { kind: 'toTitle', save: true, label: 'セーブしてもどる' },
-  { kind: 'toTitle', save: false, label: 'セーブせずにもどる' },
+  { kind: 'toTitle', save: false, label: 'そのままもどる' },
   { kind: 'back', label: 'やめる' },
 ];
 
@@ -74,7 +75,7 @@ const CONFIRM: MenuRow[] = [
 ];
 
 /** タイトルへ戻るページの下に出す注意 */
-export const TO_TITLE_NOTE = 'セーブしていない進み具合は、セーブせずにもどると消えます。';
+export const TO_TITLE_NOTE = 'そのままもどっても、次は「中断したところから」続けられます（セーブは前のまま）。';
 
 const SETTINGS: MenuRow[] = [
   { kind: 'setting', key: 'text', label: 'メッセージ' },
@@ -88,12 +89,12 @@ const SETTINGS: MenuRow[] = [
 
 export const PAGE_TITLES: Record<MenuPage, string> = { top: 'メニュー', settings: 'せってい', items: 'もちもの', toTitle: 'タイトルへ', confirm: 'かくにん' };
 
-/** 確かめるときに出す文。上書きになるセーブでは、前の記録がどこのものかも出す */
+/** 上書きを確かめる文。前のセーブの場所と日時を出す */
 export function confirmText(p: Pending): string {
-  if (p === 'title') return 'セーブしていない進み具合は消えます。セーブせずに、タイトルへもどりますか？';
-  const prev = savedScene();
-  const head = hasSave() ? `前の記録${prev ? `（${SCENE_NAMES[prev]}）` : ''}に上書きします。` : '';
-  return head + (p === 'save' ? 'セーブしますか？' : 'セーブして、タイトルへもどりますか？');
+  const prev = slotInfo('save');
+  const where = [prev?.scene ? SCENE_NAMES[prev.scene] : '', prev?.at ? formatAt(prev.at) : ''].filter(Boolean).join('・');
+  const head = `前の記録${where ? `（${where}）` : ''}に上書きします。`;
+  return head + (p === 'save' ? 'よろしいですか？' : 'セーブして、タイトルへもどりますか？');
 }
 
 /** タイトルへ戻ったときに呼ぶ（曲をタイトルの曲に替えるなど。main.ts が渡す） */
@@ -156,8 +157,12 @@ export function menuActivate(): SfxId | null {
       menu = { page: row.page, cursor: 0 };
       return 'ok';
     case 'save':
-      ask('save');
-      return 'ok';
+      // 前のセーブがあるときだけ、上書きしてよいか確かめる
+      if (hasSave()) {
+        ask('save');
+        return 'ok';
+      }
+      return run('save');
     case 'confirm':
       if (!row.yes) {
         menuBack();
@@ -176,21 +181,34 @@ export function menuActivate(): SfxId | null {
     case 'item':
       return null;
     case 'toTitle':
-      ask(row.save ? 'saveAndTitle' : 'title');
-      return 'ok';
+      if (!row.save) return backToTitle();
+      if (hasSave()) {
+        ask('saveAndTitle');
+        return 'ok';
+      }
+      return run('saveAndTitle');
   }
 }
 
-/** 確かめるページを開く。カーソルは「いいえ」から */
+/** 上書きを確かめるページを開く。カーソルは「はい」から */
 function ask(pending: Pending) {
   if (!menu) return;
-  menu = { page: 'confirm', cursor: CONFIRM.findIndex((r) => r.kind === 'confirm' && !r.yes), confirm: { pending, page: menu.page, cursor: menu.cursor } };
+  menu = { page: 'confirm', cursor: CONFIRM.findIndex((r) => r.kind === 'confirm' && r.yes), confirm: { pending, page: menu.page, cursor: menu.cursor } };
+}
+
+/** そのままタイトルへ戻る。中断データを書くので、次は中断したところから続けられる（セーブには触れない） */
+function backToTitle(): SfxId {
+  closeMenu();
+  suspendGame();
+  openTitle();
+  backToTitleHook();
+  return 'ok';
 }
 
 /** 確かめたことを行う。鳴らす効果音を返す */
 function run(pending: Pending): SfxId {
   closeMenu();
-  if (pending !== 'title' && !saveGame()) {
+  if (!saveGame()) {
     const why = 'ブラウザの設定で、保存が止められているかもしれません。';
     openDialog('', pending === 'save' ? ['記録できませんでした。', why] : ['記録できなかったので、タイトルへはもどりません。', why]);
     return 'cancel';
@@ -201,7 +219,7 @@ function run(pending: Pending): SfxId {
   }
   openTitle();
   backToTitleHook();
-  return pending === 'saveAndTitle' ? 'save' : 'ok';
+  return 'save';
 }
 
 /** 項目を直接押したとき */

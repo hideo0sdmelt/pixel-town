@@ -385,7 +385,8 @@ describe('セーブとロード', () => {
     g.progress.setFlag('x');
     g.progress.giveItem('brooch');
     expect(g.save.saveGame()).toBe(true);
-    expect(g.save.savedScene()).toBe('inn');
+    expect(g.save.slotInfo('save')?.scene).toBe('inn');
+    expect(g.save.slotInfo('save')?.at).toBeTypeOf('number');
 
     g.save.newGame();
     expect(g.progress.progress.flags.size).toBe(0);
@@ -394,6 +395,40 @@ describe('セーブとロード', () => {
     expect([g.world.scene().def.id, h.x, h.y, h.dir]).toEqual(['inn', 6, 8, 'left']);
     expect(g.progress.hasFlag('x')).toBe(true);
     expect(g.progress.hasItem('brooch')).toBe(true);
+  });
+
+  it('中断データはセーブとは別に残り、はじめからにすると消える', () => {
+    g.world.enterScene('inn', 6, 8, 'left');
+    g.progress.setFlag('saved');
+    g.save.saveGame();
+    // セーブのあとも遊んで、中断する
+    g.progress.setFlag('later');
+    g.world.enterScene('town', 11, 17, 'up');
+    expect(g.save.suspendGame()).toBe(true);
+    expect(g.save.slotInfo('save')?.scene).toBe('inn');
+    expect(g.save.slotInfo('suspend')?.scene).toBe('town');
+
+    // はじめから：中断した続きは消えるが、セーブは残る
+    g.save.newGame();
+    expect(g.save.hasSuspend()).toBe(false);
+    expect(g.save.hasSave()).toBe(true);
+  });
+
+  it('中断したところからの再開と、セーブを押すと中断データが消えること', () => {
+    g.progress.setFlag('saved');
+    g.save.saveGame();
+    g.progress.setFlag('later');
+    g.save.suspendGame();
+    expect(g.save.loadGame('suspend')).toBe(true);
+    expect(g.progress.hasFlag('later')).toBe(true);
+    expect(g.save.hasSuspend()).toBe(false);
+    // セーブは前のまま（中断で上書きされていない）
+    expect(g.save.loadGame('save')).toBe(true);
+    expect(g.progress.hasFlag('later')).toBe(false);
+    // セーブすると、残っていた中断データは消える（セーブのほうが新しいため）
+    g.save.suspendGame();
+    g.save.saveGame();
+    expect(g.save.hasSuspend()).toBe(false);
   });
 
   it('人のいる場所で読み込んだら、その人が隣へよけ、どいたら戻る', () => {
@@ -436,26 +471,62 @@ describe('タイトルとメニュー', () => {
     expect(g.title.title).toBeNull();
   });
 
-  it('セーブがあるときの「はじめから」は確かめてから。やめると元の項目に戻る', () => {
+  it('はじめから：中断データがあるときだけ確かめる。セーブは残る', () => {
+    // セーブだけなら、確かめずに始まる（セーブは消えない）
     g.progress.setFlag('x');
     g.save.saveGame();
     g.title.openTitle();
-    expect(g.title.titleSelect(0)).toBe('asked');
-    // カーソルは「やめる」から始まり、動かしても確かめる文は残る
-    expect(g.title.titleItems(g.title.title!)[g.title.title!.cursor]).toBe('cancel');
-    g.title.titleMove(-1);
-    expect(g.title.title!.note).not.toBe('');
-    g.title.titleMove(1);
-    expect(g.title.titleActivate()).toBe('back');
-    expect(g.title.title).toMatchObject({ confirm: false, cursor: 0, note: '' });
+    expect(g.title.titleSelect(0)).toBe('started');
+    expect(g.progress.hasFlag('x')).toBe(false);
+    expect(g.save.hasSave()).toBe(true);
 
-    g.title.titleSelect(0);
-    expect(g.title.titleBack()).toBe(true);
+    // 中断データがあると確かめる。カーソルは「やめる」から
+    g.save.suspendGame();
+    g.title.openTitle();
+    expect(g.title.titleSelect(0)).toBe('asked');
+    expect(g.title.title).toMatchObject({ mode: 'confirmNew' });
+    expect(g.title.titleItems(g.title.title!)[g.title.title!.cursor]).toBe('cancel');
+    expect(g.title.titleActivate()).toBe('back');
+    expect(g.title.title).toMatchObject({ mode: 'top', cursor: 0, note: '' });
     expect(g.title.titleBack()).toBe(false);
 
     g.title.titleSelect(0);
     expect(g.title.titleSelect(0)).toBe('started');
-    expect(g.progress.hasFlag('x')).toBe(false);
+    expect(g.save.hasSuspend()).toBe(false);
+    expect(g.save.hasSave()).toBe(true);
+  });
+
+  it('つづきから：片方だけならそのまま始め、両方あれば新しいほうを選んだ状態で選ばせる', () => {
+    // セーブだけ
+    g.progress.setFlag('s');
+    g.save.saveGame();
+    g.save.newGame();
+    g.title.openTitle();
+    expect(g.title.titleSelect(1)).toBe('started');
+    expect(g.progress.hasFlag('s')).toBe(true);
+
+    // 両方：中断データのほうが新しい
+    g.progress.setFlag('later');
+    g.save.suspendGame();
+    g.title.openTitle();
+    expect(g.title.titleSelect(1)).toBe('asked');
+    const t = () => g.title.title!;
+    expect(t().mode).toBe('pick');
+    expect(g.title.titleItems(t())[t().cursor]).toBe('resume');
+    // やめると「つづきから」に戻る
+    g.title.titleBack();
+    expect(t()).toMatchObject({ mode: 'top', cursor: 1 });
+    // セーブから：中断データは残る
+    g.title.titleSelect(1);
+    expect(g.title.titleSelect(g.title.titleItems(t()).indexOf('load'))).toBe('started');
+    expect(g.progress.hasFlag('later')).toBe(false);
+    expect(g.save.hasSuspend()).toBe(true);
+    // 中断データだけが新しいまま残っているので、次は中断したところから
+    g.title.openTitle();
+    g.title.titleSelect(1);
+    expect(g.title.titleSelect(g.title.titleItems(t()).indexOf('resume'))).toBe('started');
+    expect(g.progress.hasFlag('later')).toBe(true);
+    expect(g.save.hasSuspend()).toBe(false);
   });
 
   it('タイトルの「せってい」は設定だけを開き、もどるとタイトルに戻る', () => {
@@ -477,68 +548,76 @@ describe('タイトルとメニュー', () => {
     expect(await load()).toBe(true);
   });
 
-  it('メニューの「セーブ」は確かめてから。上書きのときは前の記録の場所も出す', () => {
+  it('メニューの「セーブ」：前のセーブがあるときだけ、上書きを確かめる', () => {
     const saveRow = g.menu.menuRows('top').findIndex((r) => r.kind === 'save');
+    // はじめてのセーブは確かめずに記録する
+    g.menu.openMenu();
+    expect(g.menu.menuSelect(saveRow)).toBe('save');
+    expect(g.menu.menu).toBeNull();
+    expect(g.save.hasSave()).toBe(true);
+    g.dialog.closeDialog();
+
+    // 2 回目からは確かめる。カーソルは「はい」から。前の記録の場所を出す
+    g.progress.setFlag('x');
     g.menu.openMenu();
     g.menu.menuSelect(saveRow);
-    // カーソルは「いいえ」から。まだ記録はないので、上書きの文は出ない
-    expect(g.menu.menu).toMatchObject({ page: 'confirm', cursor: 1, confirm: { pending: 'save' } });
-    expect(g.menu.confirmText('save')).not.toContain('上書き');
-    expect(g.save.hasSave()).toBe(false);
-    // いいえ：セーブせず、いちばん上の「セーブ」に戻る
-    expect(g.menu.menuActivate()).toBe('cancel');
+    expect(g.menu.menu).toMatchObject({ page: 'confirm', cursor: 0, confirm: { pending: 'save' } });
+    expect(g.menu.confirmText('save')).toContain(`（${SCENE_NAMES[g.save.slotInfo('save')!.scene!]}・`);
+    // いいえ：上書きせず、いちばん上の「セーブ」に戻る
+    expect(g.menu.menuSelect(1)).toBe('cancel');
     expect(g.menu.menu).toEqual({ page: 'top', cursor: saveRow });
-    expect(g.save.hasSave()).toBe(false);
-    // はい：記録する
+    g.save.loadGame();
+    expect(g.progress.hasFlag('x')).toBe(false);
+    // はい：上書きする
+    g.progress.setFlag('x');
     g.menu.menuSelect(saveRow);
-    expect(g.menu.menuSelect(0)).toBe('save');
-    expect(g.save.hasSave()).toBe(true);
-    // 2 回目からは、前の記録の場所を出して上書きを確かめる
-    expect(g.menu.confirmText('save')).toContain('上書き');
-    expect(g.menu.confirmText('save')).toContain(`（${SCENE_NAMES[g.save.savedScene()!]}）`);
+    expect(g.menu.menuActivate()).toBe('save');
+    g.save.newGame();
+    g.save.loadGame();
+    expect(g.progress.hasFlag('x')).toBe(true);
   });
 
-  it('メニューの「タイトルへ」：どれも確かめてから。いいえなら元の項目に戻る', () => {
+  it('メニューの「タイトルへ」：セーブしてもどる・そのままもどる・やめる', () => {
     const toTitleRow = () => g.menu.menuRows('top').findIndex((r) => r.kind === 'page' && r.page === 'toTitle');
-    /** タイトルへのページで i 番目を選び、確かめるページを開く */
-    const ask = (i: number) => {
+    const openToTitle = () => {
       g.menu.openMenu();
       g.menu.menuSelect(toTitleRow());
       expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 0 });
-      g.menu.menuSelect(i);
-      expect(g.menu.menu).toMatchObject({ page: 'confirm', cursor: 1 });
     };
 
-    // セーブしてもどる：いいえなら何もせず、タイトルへのページのその項目に戻る
+    // セーブしてもどる（はじめてのセーブなので確かめない）
     g.progress.setFlag('a');
-    ask(0);
-    expect(g.menu.menuActivate()).toBe('cancel');
-    expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 0 });
-    expect(g.save.hasSave()).toBe(false);
-    expect(g.title.title).toBeNull();
-    // はいなら、記録してからタイトルを開く（つづきから選べる）
-    g.menu.closeMenu();
-    ask(0);
-    expect(g.menu.menuSelect(0)).toBe('save');
+    openToTitle();
+    expect(g.menu.menuActivate()).toBe('save');
     expect(g.menu.menu).toBeNull();
     expect(g.title.title?.canContinue).toBe(true);
     g.title.titleSelect(1);
     expect(g.progress.hasFlag('a')).toBe(true);
 
-    // セーブせずにもどる：B で戻るとそのページに戻る。はいなら、記録は前のまま
-    g.progress.setFlag('b');
-    ask(1);
+    // セーブしてもどる（2 回目）：上書きを確かめ、いいえならタイトルへのページに戻る
+    openToTitle();
+    g.menu.menuSelect(0);
+    expect(g.menu.menu).toMatchObject({ page: 'confirm', cursor: 0, confirm: { pending: 'saveAndTitle' } });
     g.menu.menuBack();
-    expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 1 });
-    g.menu.menuSelect(1);
-    expect(g.menu.menuSelect(0)).toBe('ok');
+    expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 0 });
+    expect(g.title.title).toBeNull();
+
+    // そのままもどる：確かめずに戻り、中断データを書く。セーブは前のまま
+    g.menu.closeMenu();
+    g.progress.setFlag('b');
+    openToTitle();
+    expect(g.menu.menuSelect(1)).toBe('ok');
     expect(g.title.title).not.toBeNull();
-    g.title.titleSelect(1);
+    expect(g.save.hasSuspend()).toBe(true);
+    g.save.loadGame('save');
     expect(g.progress.hasFlag('b')).toBe(false);
+    g.title.openTitle();
+    g.title.titleSelect(1);
+    expect(g.title.titleSelect(g.title.titleItems(g.title.title!).indexOf('resume'))).toBe('started');
+    expect(g.progress.hasFlag('b')).toBe(true);
 
     // やめる：タイトルは開かず、いちばん上の「タイトルへ」に戻る
-    g.menu.openMenu();
-    g.menu.menuSelect(toTitleRow());
+    openToTitle();
     expect(g.menu.menuSelect(2)).toBe('cancel');
     expect(g.menu.menu).toEqual({ page: 'top', cursor: toTitleRow() });
     expect(g.title.title).toBeNull();

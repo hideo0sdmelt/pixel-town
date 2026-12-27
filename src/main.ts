@@ -17,7 +17,7 @@ import { move } from './logic/entities';
 import { examine } from './logic/interact';
 import { menu, menuActivate, menuBack, menuMove, onBackToTitle, openMenu } from './logic/menu';
 import { progress, resetProgress } from './logic/progress';
-import { saveGame } from './logic/save';
+import { suspendGame } from './logic/save';
 import { onScriptMusic, onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
 import { onSettingsChange, settings, VOLUME_MAX } from './logic/settings';
 import { openTitle, title, titleActivate, titleBack, titleMove, type TitleResult } from './logic/title';
@@ -50,8 +50,6 @@ function onGesture() {
 
 /** 場面に入ったところで、入ったときのイベントをまだ見ていないか */
 let entered = false;
-/** イベントの途中で場面を移ったので、終わってからセーブするか */
-let saveLater = false;
 
 /** 主人公の目の前のマス */
 function front(): [number, number] {
@@ -168,6 +166,16 @@ function tapMode(): TapMode {
 }
 initScreenTap(tapMode, action);
 onScriptSound(playSfx);
+// 遊ぶのをやめたとき（ブラウザを閉じる・更新する・裏に回る。スマホでアプリを切り替えたときも）に、中断データを書く。
+// タイトルやイベントの最中は書かない（タイトルでは続きがなく、イベントの途中から再開すると話が合わなくなるため）
+function suspendIfPlaying() {
+  if (!title && !scriptRunning()) suspendGame();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) suspendIfPlaying();
+});
+addEventListener('pagehide', suspendIfPlaying);
+
 // メニューからタイトルへ戻ったら、タイトルの曲だけにする（環境音は止める）
 onBackToTitle(() => {
   playSong('title');
@@ -207,16 +215,10 @@ function loop(ts: number) {
   updateEffects(dt);
   updateScript(dt);
   if (updateWarp(dt)) {
-    // 場面を移ったら、曲を切り替え、場所の名前を出し、自動でセーブする
+    // 場面を移ったら、曲を切り替え、場所の名前を出す（セーブはしない。セーブはメニューで押したときだけ）
     sceneAudio();
     showArea(SCENE_NAMES[scene().def.id]);
     entered = true;
-    if (scriptRunning()) saveLater = true;
-    else saveGame();
-  }
-  if (saveLater && !scriptRunning()) {
-    saveLater = false;
-    saveGame();
   }
   syncScene(scene());
 
