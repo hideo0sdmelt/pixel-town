@@ -346,6 +346,27 @@ describe('条件で変わる町', () => {
     expect(boy.spd).toBe(spd);
   });
 
+  it('男の子：断ると次はふつうの話をして、その次にまた聞いてくる', () => {
+    const boy = npcNamed(g, '男の子');
+    standFacing(g, boy.x, boy.y);
+    const { look } = boy;
+    // 選択肢が出たか（answers の答えが使われたか）で、聞いてきたかを見る
+    const asked = (answer: number) => {
+      const answers = [answer];
+      talk(g, answers);
+      return !answers.length;
+    };
+    expect([asked(1), asked(1), asked(1), asked(1)]).toEqual([true, false, true, false]);
+    expect(asked(0)).toBe(true);
+    expect(boy.look).not.toBe(look);
+    expect([asked(1), asked(1)]).toEqual([true, false]);
+    expect(boy.look).not.toBe(look);
+    expect(asked(0)).toBe(true);
+    expect(boy.look).toBe(look);
+    // 元の服に戻したあとは、もう聞かない
+    expect([asked(1), asked(1)]).toEqual([false, false]);
+  });
+
   it('現れる場所に主人公がいたら、どくまで現れない', () => {
     const { world, progress } = g;
     world.enterScene('vaneHouse1f', 5, 7, 'up');
@@ -626,10 +647,12 @@ describe('タイトルとメニュー', () => {
   it('メニューの下のページから戻ると、いちばん上のその項目に戻る', () => {
     g.menu.openMenu();
     const rows = g.menu.menuRows('top');
-    const i = rows.findIndex((r) => r.kind === 'page' && r.page === 'settings');
-    g.menu.menuSelect(i);
-    expect(g.menu.menu?.page).toBe('settings');
-    g.menu.menuBack();
-    expect(g.menu.menu).toEqual({ page: 'top', cursor: i });
+    for (const page of ['settings', 'help'] as const) {
+      const i = rows.findIndex((r) => r.kind === 'page' && r.page === page);
+      g.menu.menuSelect(i);
+      expect(g.menu.menu?.page).toBe(page);
+      g.menu.menuBack();
+      expect(g.menu.menu).toEqual({ page: 'top', cursor: i });
+    }
   });
 });

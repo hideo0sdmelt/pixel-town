@@ -181,13 +181,25 @@ export const TOWN: SceneDef = {
       // 見た目と動きが変わる例：「へんしん」すると、なべのかぶとに赤い服で走り回る
       forms: [{ if: { flag: 'boy_hero' }, look: human('#c2d3df', '#e83b3b', '#8a1f2f', '#ffcd75'), spd: 6 }],
       events: [
+        // 断られた次は、聞かずにふつうの話をする。その次にまた聞く（毎回は聞かず、気が変わったら見られるように）
+        {
+          if: { flag: 'boy_declined' },
+          steps: [
+            { unset: 'boy_declined' },
+            {
+              if: { flag: 'boy_hero' },
+              then: [{ say: ['町の平和は、ぼくがまもる！'] }],
+              else: [{ say: ['木の枝で剣のけいこしてるんだ。えいっ、やあっ！'] }],
+            },
+          ],
+        },
         {
           if: { flag: 'boy_hero', not: 'boy_plain' },
           steps: [
             {
               ask: ['勇者さま、さんじょう！', '……ねえ、もとの服にもどったほうがいい？'],
               yes: [{ fade: 'out', color: '#fff', time: 0.15 }, { unset: 'boy_hero' }, { set: 'boy_plain' }, { fade: 'in', time: 0.4 }, { say: ['ふう。かぶと、けっこう重かったんだ。'] }],
-              no: [{ say: ['だよね！ えいっ、やあっ！'] }],
+              no: [{ set: 'boy_declined' }, { say: ['だよね！ えいっ、やあっ！'] }],
             },
           ],
         },
@@ -206,7 +218,7 @@ export const TOWN: SceneDef = {
                 { faceHero: true },
                 { say: ['じゃーん！ なべのかぶとの勇者さま！'] },
               ],
-              no: [{ say: ['えー。じゃあ、見たくなったら言ってね。'] }],
+              no: [{ set: 'boy_declined' }, { say: ['えー。じゃあ、見たくなったら言ってね。'] }],
             },
           ],
         },
