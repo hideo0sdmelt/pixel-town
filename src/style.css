@@ -1,15 +1,29 @@
 :root{color-scheme:dark;--bg:#1e2440;--ink:#f3efe0;--sub:#c3c1d6;--body:#f2c14e;--edge:#b8892a;--dark:#2b2d42;--accent:#e4572e}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DotGothic16",system-ui,sans-serif;overflow-x:clip}
-main{max-width:860px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;align-items:center;gap:14px}
-h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:8px 0 0;font-weight:400;letter-spacing:.06em}
+main{margin:0 auto;padding:10px 12px 40px;display:flex;flex-direction:column;align-items:center;gap:14px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:18px 0 0;font-weight:400;letter-spacing:.06em}
 .lead{margin:0;text-align:center;color:var(--sub);max-width:34em}
 /* 長押しや連打で、矢印や会話の文字が選択されたり、長押しメニューが出たりしないようにする */
-.console{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:fit-content;max-width:100%;background:var(--body);border-radius:22px 22px 64px 22px;padding:18px 18px 24px;box-shadow:0 8px 0 var(--edge),0 24px 40px #0008}
-/* 大きさは ui/screenScale.ts が決める（ドットがそろう整数の倍率）。下の幅は読み込みが終わるまでの仮 */
-.screen{touch-action:manipulation;position:relative;background:#111;border:6px solid var(--dark);border-radius:10px;overflow:hidden;width:min(100%,524px);aspect-ratio:4/3}
+.console{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:fit-content;max-width:100%;background:var(--body);border-radius:22px 22px 64px 22px;padding:18px 18px 24px;box-shadow:0 8px 0 var(--edge),0 24px 40px #0008;column-gap:28px}
+/*
+ * 横持ち（ui/screenScale.ts が、画面を大きく映せるときに .wide を付ける）：
+ * 画面の左に十字キー、右に A・B と MENU。縦をほぼ全部、画面に使う
+ */
+.console.wide{display:grid;grid-template-columns:auto auto auto;grid-template-rows:1fr auto;grid-template-areas:"dpad screen ab" "dpad screen sys";align-items:center;border-radius:28px 28px 64px 28px}
+.console.wide .screen{grid-area:screen}
+.console.wide .pad{display:contents}
+.console.wide .dpad{grid-area:dpad}
+.console.wide .right{grid-area:ab;flex-direction:column-reverse;align-self:end;gap:18px}
+.console.wide .sys{grid-area:sys;margin:18px 0 0}
+.console.wide .grill{display:none}
+/*
+ * 大きさは ui/screenScale.ts が決める。下の幅は読み込みが終わるまでの仮。
+ * 中の文字の大きさは、画面の幅に対する割合（cqw）で決める（画面を大きくすると文字も大きくなる）
+ */
+.screen{touch-action:manipulation;position:relative;background:#111;border:6px solid var(--dark);border-radius:10px;overflow:hidden;width:min(100%,524px);aspect-ratio:4/3;container-type:inline-size}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
-#box{position:absolute;left:3%;right:3%;bottom:4%;background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:8px 14px 14px;min-height:30%;font-size:clamp(14px,2.6vw,20px);line-height:1.6}
+#box{position:absolute;left:3%;right:3%;bottom:4%;background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:8px 14px 14px;min-height:30%;font-size:clamp(13px,3.9cqw,48px);line-height:1.6}
 #box[hidden]{display:none}
 #name{margin:0;color:var(--body);font-size:.85em}
 #name[hidden]{display:none}
@@ -17,13 +31,13 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 #more{position:absolute;right:12px;bottom:4px;animation:blink 1s steps(2) infinite}
 #more[hidden]{display:none}
 @keyframes blink{50%{opacity:0}}
-#hint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#14162bd9;border-radius:6px;padding:4px 12px;font-size:clamp(13px,2.2vw,16px);width:max-content;max-width:94%;text-align:center;transition:opacity .6s}
+#hint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#14162bd9;border-radius:6px;padding:4px 12px;font-size:clamp(12px,3.1cqw,40px);width:max-content;max-width:94%;text-align:center;transition:opacity .6s}
 #hint.gone{opacity:0}
 #hint .nb{white-space:nowrap}
 /* 操作の案内は、指で操作する画面では画面のボタン、そうでなければキーの名前で出す（.keys と同じ条件） */
 #hint .touch{display:none}
 @media (hover:none) and (pointer:coarse){#hint .key{display:none}#hint .touch{display:inline}}
-#area{position:absolute;top:4%;left:3%;background:#14162bd9;border:2px solid var(--ink);border-radius:6px;padding:2px 12px;font-size:clamp(13px,2.4vw,18px);transition:opacity .6s;pointer-events:none}
+#area{position:absolute;top:4%;left:3%;background:#14162bd9;border:2px solid var(--ink);border-radius:6px;padding:2px 12px;font-size:clamp(12px,3.5cqw,44px);transition:opacity .6s;pointer-events:none}
 #area[hidden]{display:none}
 #area.gone{opacity:0}
 .screen:has(#titlePanel:not([hidden])) #hint{visibility:hidden}
@@ -45,7 +59,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 #dash{width:60px;height:60px;margin-top:34px;border-radius:50%;background:#b13e53;color:#fff;border:0;font:inherit;font-size:20px;box-shadow:0 5px 0 #6e2233;touch-action:none}
 .sys{display:flex;justify-content:center;margin-top:14px}
 #menuBtn{background:var(--dark);color:var(--sub);border:0;border-radius:999px;padding:5px 16px;font:inherit;font-size:13px;letter-spacing:.12em;box-shadow:0 3px 0 #1a1b2b;touch-action:none}
-#menuPanel{position:absolute;top:5%;right:4%;width:min(64%,320px);background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:6px 10px 10px;font-size:clamp(14px,2.6vw,20px);line-height:1.6}
+#menuPanel{position:absolute;top:5%;right:4%;width:62%;background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:6px 10px 10px;font-size:clamp(13px,3.9cqw,48px);line-height:1.6}
 #menuPanel[hidden]{display:none}
 /* 狭い画面（スマホ）では、設定の全部の項目が入るように詰める。それでも入らないときは、中で送れるようにする */
 #menuPanel{max-height:90%;overflow-y:auto}
@@ -59,17 +73,17 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .pick li.off{color:#ffffff55;cursor:default}
 .vol{display:flex;align-items:center;gap:4px}
 .vol button{background:none;border:0;color:var(--ink);font:inherit;font-size:.8em;padding:0 4px;touch-action:none}
-.bar{display:block;width:clamp(56px,14vw,96px);height:.6em;border:2px solid var(--ink);border-radius:2px;overflow:hidden}
+.bar{display:block;width:clamp(48px,18cqw,240px);height:.6em;border:2px solid var(--ink);border-radius:2px;overflow:hidden}
 .bar .fill{display:block;height:100%;background:var(--body)}
 #menuNote{margin:6px 0 0;padding-top:6px;border-top:1px solid #ffffff33;font-size:.8em;color:var(--sub)}
 #menuNote[hidden]{display:none}
-#choices{position:absolute;right:4%;bottom:calc(4% + 30% + 8px);min-width:7em;background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:clamp(14px,2.6vw,20px);line-height:1.6}
+#choices{position:absolute;right:4%;bottom:calc(4% + 30% + 8px);min-width:7em;background:#14162bf0;border:3px solid var(--ink);border-radius:6px;padding:4px 8px;font-size:clamp(13px,3.9cqw,48px);line-height:1.6}
 #choices[hidden]{display:none}
-#titlePanel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(#14162be6,#14162bb3 60%,#14162be6);font-size:clamp(15px,2.8vw,22px)}
+#titlePanel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(#14162be6,#14162bb3 60%,#14162be6);font-size:clamp(14px,4.3cqw,52px)}
 #titlePanel[hidden]{display:none}
 /* タイトルから設定を開いたときは、タイトルの上に重ねる */
 #menuPanel{z-index:2}
-#titlePanel h2{margin:0;font-size:clamp(34px,8vw,60px);font-weight:400;letter-spacing:.12em;color:var(--body);text-shadow:0 4px 0 #7a4a2a}
+#titlePanel h2{margin:0;font-size:clamp(30px,11.7cqw,140px);font-weight:400;letter-spacing:.12em;color:var(--body);text-shadow:0 4px 0 #7a4a2a}
 #titlePanel .sub{margin:0 0 18px;font-size:.7em;letter-spacing:.4em;color:var(--sub)}
 #titleList{min-width:9em}
 #titleList .blank{visibility:hidden}
@@ -85,6 +99,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .keys dd{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .keys kbd{font:inherit;font-size:12px;min-width:1.9em;text-align:center;padding:0 6px;border:1px solid #ffffff40;border-bottom-width:2px;border-radius:4px;background:#ffffff0d;color:var(--ink)}
 @media(max-width:640px){.grill{display:none}}
+/* スマホの縦持ちなど幅の狭い画面：まわりの余白と枠を細くして、画面に幅を回す */
+@media(max-width:520px){main{padding:6px 4px 32px}.console{padding:10px 10px 18px;border-radius:16px 16px 44px 16px}.screen{border-width:4px;border-radius:8px}.pad{margin-top:16px}}
+/* スマホの横持ちなど背の低い画面：ボタンを小さめにする */
+@media(max-height:500px){main{padding-top:6px}.console{padding:10px 14px}.dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}#act{width:64px;height:64px;font-size:20px}#dash{width:50px;height:50px;margin-top:28px;font-size:16px}}
 @media(max-width:420px){.dpad{grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px)}#act{width:62px;height:62px;font-size:20px}#dash{width:48px;height:48px;margin-top:28px;font-size:16px}.ab{gap:10px}}
 @media(prefers-reduced-motion:reduce){#more{animation:none}#hint{transition:none}}
 /* スマホ・タブレット（指で操作する画面）では、キーボードの操作表は出さない */
