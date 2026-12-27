@@ -583,7 +583,7 @@ describe('タイトルとメニュー', () => {
     g.menu.openMenu();
     g.menu.menuSelect(saveRow);
     expect(g.menu.menu).toMatchObject({ page: 'confirm', cursor: 0, confirm: { pending: 'save' } });
-    expect(g.menu.confirmText('save')).toContain(`（${SCENE_NAMES[g.save.slotInfo('save')!.scene!]}・`);
+    expect(g.menu.confirmText('save')).toMatch(new RegExp(`^${SCENE_NAMES[g.save.slotInfo('save')!.scene!]} .+に上書きします。\\nよろしいですか？$`));
     // いいえ：上書きせず、いちばん上の「セーブ」に戻る
     expect(g.menu.menuSelect(1)).toBe('cancel');
     expect(g.menu.menu).toEqual({ page: 'top', cursor: saveRow });
@@ -647,10 +647,12 @@ describe('タイトルとメニュー', () => {
   it('メニューの下のページから戻ると、いちばん上のその項目に戻る', () => {
     g.menu.openMenu();
     const rows = g.menu.menuRows('top');
-    const i = rows.findIndex((r) => r.kind === 'page' && r.page === 'settings');
-    g.menu.menuSelect(i);
-    expect(g.menu.menu?.page).toBe('settings');
-    g.menu.menuBack();
-    expect(g.menu.menu).toEqual({ page: 'top', cursor: i });
+    for (const page of ['settings', 'help'] as const) {
+      const i = rows.findIndex((r) => r.kind === 'page' && r.page === page);
+      g.menu.menuSelect(i);
+      expect(g.menu.menu?.page).toBe(page);
+      g.menu.menuBack();
+      expect(g.menu.menu).toEqual({ page: 'top', cursor: i });
+    }
   });
 });

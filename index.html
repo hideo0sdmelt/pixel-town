@@ -10,6 +10,8 @@
 </head>
 <body>
 <main>
+<h1>風見の町</h1>
+<p class="lead">ドット絵の小さな町です。歩き回って、町の人に話しかけたり、看板や井戸を調べたり、宿屋に入ったりしてみてください。</p>
 <div class="console">
   <div class="screen">
     <canvas id="cv" width="256" height="192" aria-label="町の画面"></canvas>
@@ -19,6 +21,13 @@
     <ul id="choices" class="pick" aria-label="選択肢" hidden></ul>
     <div id="menuPanel" role="dialog" aria-label="メニュー" hidden>
       <h2 id="menuTitle">メニュー</h2>
+      <dl id="menuHelp" hidden>
+        <div><dt>歩く</dt><dd><span class="key">矢印 / WASD</span><span class="touch">十字キー</span></dd></div>
+        <div><dt>ダッシュ</dt><dd><span class="key">Shift＋歩く</span><span class="touch">B＋歩く</span></dd></div>
+        <div><dt>話す・調べる</dt><dd><span class="key">Space / Enter / Z</span><span class="touch">A か画面を押す</span></dd></div>
+        <div><dt>メニュー</dt><dd><span class="key">X / Esc</span><span class="touch">MENU</span></dd></div>
+        <div><dt>もどる</dt><dd><span class="key">X / Esc</span><span class="touch">B</span></dd></div>
+      </dl>
       <ul id="menuList" class="pick"></ul>
       <p id="menuNote" hidden></p>
     </div>
@@ -47,8 +56,6 @@
   </div>
   <div class="sys"><button id="menuBtn" aria-label="メニュー">MENU</button></div>
 </div>
-<h1>風見の町</h1>
-<p class="lead">ドット絵の小さな町です。歩き回って、町の人に話しかけたり、看板や井戸を調べたり、宿屋に入ったりしてみてください。</p>
 <dl class="keys" aria-label="キーボードの操作">
   <div><dt>歩く</dt><dd><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> か <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dd></div>
   <div><dt>ダッシュ</dt><dd><kbd>Shift</kbd> を押しながら歩く</dd></div>

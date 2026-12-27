@@ -1,9 +1,10 @@
 /*
  * メニューの状態（どのページの、どの項目を選んでいるか）。表示は ui/menuView.ts が受け持つ。
  *
- *   いちばん上：もちもの・セーブ・せってい・タイトルへ・とじる
+ *   いちばん上：もちもの・セーブ・せってい・そうさ・タイトルへ・とじる
  *   せってい  ：メッセージ・BGM・効果音・音量・ミニマップ・いつもダッシュ・もどる
  *   もちもの  ：持っている物・もどる
+ *   そうさ    ：操作の一覧（index.html の #menuHelp）・もどる
  *   タイトルへ：セーブしてもどる・そのままもどる・やめる
  *   かくにん  ：はい・いいえ（前のセーブに上書きするときだけ、1 回確かめる）
  *
@@ -21,7 +22,7 @@ import { formatAt, hasSave, saveGame, slotInfo, suspendGame } from './save';
 import { settings, TEXT_SPEEDS, updateSettings } from './settings';
 import { openTitle } from './title';
 
-export type MenuPage = 'top' | 'settings' | 'items' | 'toTitle' | 'confirm';
+export type MenuPage = 'top' | 'settings' | 'items' | 'help' | 'toTitle' | 'confirm';
 
 /** 確かめてから行うこと */
 export type Pending = 'save' | 'saveAndTitle';
@@ -58,6 +59,7 @@ const TOP: MenuRow[] = [
   { kind: 'page', page: 'items', label: 'もちもの' },
   { kind: 'save', label: 'セーブ' },
   { kind: 'page', page: 'settings', label: 'せってい' },
+  { kind: 'page', page: 'help', label: 'そうさ' },
   { kind: 'page', page: 'toTitle', label: 'タイトルへ' },
   { kind: 'close', label: 'とじる' },
 ];
@@ -68,6 +70,8 @@ const TO_TITLE: MenuRow[] = [
   { kind: 'toTitle', save: false, label: 'そのままもどる' },
   { kind: 'back', label: 'やめる' },
 ];
+
+const HELP: MenuRow[] = [{ kind: 'back', label: 'もどる' }];
 
 const CONFIRM: MenuRow[] = [
   { kind: 'confirm', yes: true, label: 'はい' },
@@ -87,14 +91,14 @@ const SETTINGS: MenuRow[] = [
   { kind: 'back', label: 'もどる' },
 ];
 
-export const PAGE_TITLES: Record<MenuPage, string> = { top: 'メニュー', settings: 'せってい', items: 'もちもの', toTitle: 'タイトルへ', confirm: 'かくにん' };
+export const PAGE_TITLES: Record<MenuPage, string> = { top: 'メニュー', settings: 'せってい', items: 'もちもの', help: 'そうさ', toTitle: 'タイトルへ', confirm: 'かくにん' };
 
-/** 上書きを確かめる文。前のセーブの場所と日時を出す */
+/** 上書きを確かめる文。前のセーブの場所と日時を出す。長い場所名のときは日時の前で折り返すよう、日時の中と後ろは折り返さない空白にする */
 export function confirmText(p: Pending): string {
   const prev = slotInfo('save');
-  const where = [prev?.scene ? SCENE_NAMES[prev.scene] : '', prev?.at ? formatAt(prev.at) : ''].filter(Boolean).join('・');
-  const head = `前の記録${where ? `（${where}）` : ''}に上書きします。`;
-  return head + (p === 'save' ? 'よろしいですか？' : 'セーブして、タイトルへもどりますか？');
+  const at = prev?.at ? `${formatAt(prev.at).replace(' ', '\u00a0')}\u00a0` : '';
+  const where = [prev?.scene ? SCENE_NAMES[prev.scene] : '', at].filter(Boolean).join(' ') || '前の記録';
+  return `${where}に上書きします。\n${p === 'save' ? 'よろしいですか？' : 'セーブして、タイトルへもどりますか？'}`;
 }
 
 /** タイトルへ戻ったときに呼ぶ（曲をタイトルの曲に替えるなど。main.ts が渡す） */
@@ -107,6 +111,7 @@ export function onBackToTitle(f: () => void) {
 export function menuRows(page: MenuPage): MenuRow[] {
   if (page === 'top') return TOP;
   if (page === 'settings') return SETTINGS;
+  if (page === 'help') return HELP;
   if (page === 'toTitle') return TO_TITLE;
   if (page === 'confirm') return CONFIRM;
   return [...progress.items.map((item): MenuRow => ({ kind: 'item', item, label: ITEMS[item].name })), { kind: 'back', label: 'もどる' }];

@@ -10,6 +10,7 @@ import { TEXT_SPEED_LABELS, VOLUME_MAX, type Settings } from '../logic/settings'
 const panel = document.getElementById('menuPanel')!;
 const titleEl = document.getElementById('menuTitle')!;
 const list = document.getElementById('menuList')!;
+const help = document.getElementById('menuHelp')!;
 const note = document.getElementById('menuNote')!;
 
 let sound: (id: SfxId) => void = () => {};
@@ -53,6 +54,9 @@ export function renderMenu(m: Menu | null, s: Settings) {
   if (!m) return;
   const rows = menuRows(m.page);
   titleEl.textContent = PAGE_TITLES[m.page];
+  help.hidden = m.page !== 'help';
+  panel.classList.toggle('noted', m.page === 'items' || m.page === 'toTitle' || m.page === 'confirm');
+  panel.classList.toggle('confirm', m.page === 'confirm');
   list.innerHTML = rows
     .map((r, i) => `<li data-i="${i}" class="${i === m.cursor ? 'sel' : ''}"><span>${r.label}</span>${valueHtml(r, s)}</li>`)
     .join('');
@@ -64,6 +68,9 @@ export function renderMenu(m: Menu | null, s: Settings) {
     : m.page === 'toTitle' ? TO_TITLE_NOTE
     : m.confirm ? confirmText(m.confirm.pending)
     : '';
+  // 上書きの確認は、何を聞いているか先に読めるよう「はい・いいえ」の上に出す。ほかの説明は下
+  if (m.page === 'confirm') list.before(note);
+  else list.after(note);
   note.textContent = text;
   note.hidden = !text;
 }
