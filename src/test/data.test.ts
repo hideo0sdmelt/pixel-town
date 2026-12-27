@@ -8,9 +8,12 @@ import { SCENE_NAMES } from '../data/sceneNames';
 import { HERO, SCENES, START_SCENE } from '../data/scenes';
 import type { SceneDef } from '../data/types';
 import { collectFlags } from '../logic/flags';
-import { sceneById, solidIn } from '../logic/world';
+import { resetProgress } from '../logic/progress';
+import { sceneById, solidIn, syncScene } from '../logic/world';
 
 const defs = Object.values(SCENES) as SceneDef[];
+/** 続く壁に見える記号。物（岩・たる・看板など）は、行き止まりだと見て分かるので入れない */
+const WALLS: Record<SceneDef['tileset'], string> = { town: 'TC', inn: 'XwvF', cave: '#la' };
 const inBounds = (d: SceneDef, x: number, y: number) => x >= 0 && y >= 0 && y < d.map.length && x < d.map[0].length;
 
 describe.each(defs.map((d) => [d.id, d] as const))('場面 %s', (_id, d) => {
@@ -76,6 +79,27 @@ describe.each(defs.map((d) => [d.id, d] as const))('場面 %s', (_id, d) => {
       return v;
     });
     for (const w of whos) expect(['hero', ...keys]).toContain(w);
+  });
+
+  it('左右と下に、先へ進めそうに見える 1 マスだけのくぼみがない', () => {
+    // 地図が変わる前と、全部変わったあとの両方を見る
+    for (const flags of [[], (d.changes ?? []).flatMap((c) => c.if.flag ?? [])]) {
+      resetProgress(flags);
+      syncScene(s);
+      const blocked = (x: number, y: number) => solidIn(s, x, y);
+      const wall = (x: number, y: number) => blocked(x, y) && inBounds(d, x, y) && (!!s.bmap[y][x] || WALLS[d.tileset].includes(s.map[y][x]));
+      const nooks: string[] = [];
+      for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) {
+        if (blocked(x, y) || d.warps.some((w) => w.x === x && w.y === y)) continue;
+        for (const [name, dx, dy] of [['左', -1, 0], ['右', 1, 0], ['下', 0, 1]] as const) {
+          if (d.warps.some((w) => w.x === x + dx && w.y === y + dy)) continue;
+          if (wall(x + dx, y + dy) && blocked(x + dy, y + dx) && blocked(x - dy, y - dx)) nooks.push(`${x},${y} の${name}`);
+        }
+      }
+      resetProgress();
+      syncScene(s);
+      expect(nooks, `フラグ [${flags}]`).toEqual([]);
+    }
   });
 
   it('ワープは地図の中か、端のすぐ外にあり、行き先は通れるマス', () => {
