@@ -1,9 +1,10 @@
 /*
  * メニューの状態（どのページの、どの項目を選んでいるか）。表示は ui/menuView.ts が受け持つ。
  *
- *   いちばん上：もちもの・セーブ・せってい・とじる
+ *   いちばん上：もちもの・セーブ・せってい・タイトルへ・とじる
  *   せってい  ：メッセージ・BGM・効果音・音量・ミニマップ・いつもダッシュ・もどる
  *   もちもの  ：持っている物・もどる
+ *   タイトルへ：セーブしてもどる・セーブせずにもどる・やめる
  */
 import { ITEMS } from '../data/items';
 import type { ItemId, SfxId } from '../data/types';
@@ -12,8 +13,9 @@ import type { Dir } from './dir';
 import { progress } from './progress';
 import { saveGame } from './save';
 import { settings, TEXT_SPEEDS, updateSettings } from './settings';
+import { openTitle } from './title';
 
-export type MenuPage = 'top' | 'settings' | 'items';
+export type MenuPage = 'top' | 'settings' | 'items' | 'toTitle';
 
 export type MenuRow =
   | { kind: 'page'; page: Exclude<MenuPage, 'top'>; label: string }
@@ -21,7 +23,8 @@ export type MenuRow =
   | { kind: 'close'; label: string }
   | { kind: 'back'; label: string }
   | { kind: 'setting'; key: 'text' | 'bgm' | 'se' | 'volume' | 'minimap' | 'autoDash'; label: string }
-  | { kind: 'item'; item: ItemId; label: string };
+  | { kind: 'item'; item: ItemId; label: string }
+  | { kind: 'toTitle'; save: boolean; label: string };
 
 export interface Menu {
   page: MenuPage;
@@ -36,8 +39,19 @@ const TOP: MenuRow[] = [
   { kind: 'page', page: 'items', label: 'もちもの' },
   { kind: 'save', label: 'セーブ' },
   { kind: 'page', page: 'settings', label: 'せってい' },
+  { kind: 'page', page: 'toTitle', label: 'タイトルへ' },
   { kind: 'close', label: 'とじる' },
 ];
+
+/** タイトルへ戻るとき。ほとんどはセーブしたいはずなので、セーブしてもどるを先に置く */
+const TO_TITLE: MenuRow[] = [
+  { kind: 'toTitle', save: true, label: 'セーブしてもどる' },
+  { kind: 'toTitle', save: false, label: 'セーブせずにもどる' },
+  { kind: 'back', label: 'やめる' },
+];
+
+/** タイトルへ戻るページの下に出す注意 */
+export const TO_TITLE_NOTE = 'セーブしていない進み具合は、セーブせずにもどると消えます。';
 
 const SETTINGS: MenuRow[] = [
   { kind: 'setting', key: 'text', label: 'メッセージ' },
@@ -49,12 +63,19 @@ const SETTINGS: MenuRow[] = [
   { kind: 'back', label: 'もどる' },
 ];
 
-export const PAGE_TITLES: Record<MenuPage, string> = { top: 'メニュー', settings: 'せってい', items: 'もちもの' };
+export const PAGE_TITLES: Record<MenuPage, string> = { top: 'メニュー', settings: 'せってい', items: 'もちもの', toTitle: 'タイトルへ' };
+
+/** タイトルへ戻ったときに呼ぶ（曲をタイトルの曲に替えるなど。main.ts が渡す） */
+let backToTitleHook: () => void = () => {};
+export function onBackToTitle(f: () => void) {
+  backToTitleHook = f;
+}
 
 /** そのページの項目 */
 export function menuRows(page: MenuPage): MenuRow[] {
   if (page === 'top') return TOP;
   if (page === 'settings') return SETTINGS;
+  if (page === 'toTitle') return TO_TITLE;
   return [...progress.items.map((item): MenuRow => ({ kind: 'item', item, label: ITEMS[item].name })), { kind: 'back', label: 'もどる' }];
 }
 
@@ -118,6 +139,16 @@ export function menuActivate(): SfxId | null {
       return 'ok';
     case 'item':
       return null;
+    case 'toTitle': {
+      closeMenu();
+      if (row.save && !saveGame()) {
+        openDialog('', ['記録できなかったので、タイトルへはもどりません。', 'ブラウザの設定で、保存が止められているかもしれません。']);
+        return 'cancel';
+      }
+      openTitle();
+      backToTitleHook();
+      return row.save ? 'save' : 'ok';
+    }
   }
 }
 

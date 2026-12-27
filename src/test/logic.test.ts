@@ -476,6 +476,38 @@ describe('タイトルとメニュー', () => {
     expect(await load()).toBe(true);
   });
 
+  it('メニューの「タイトルへ」：セーブしてもどる・セーブせずにもどる・やめる', () => {
+    const toTitleRow = () => g.menu.menuRows('top').findIndex((r) => r.kind === 'page' && r.page === 'toTitle');
+    const openToTitle = () => {
+      g.menu.openMenu();
+      g.menu.menuSelect(toTitleRow());
+      expect(g.menu.menu).toEqual({ page: 'toTitle', cursor: 0 });
+    };
+
+    // セーブしてもどる：記録してからタイトルを開く（つづきから選べる）
+    g.progress.setFlag('a');
+    openToTitle();
+    expect(g.menu.menuActivate()).toBe('save');
+    expect(g.menu.menu).toBeNull();
+    expect(g.title.title?.canContinue).toBe(true);
+    g.title.titleSelect(1);
+    expect(g.progress.hasFlag('a')).toBe(true);
+
+    // セーブせずにもどる：記録は前のまま
+    g.progress.setFlag('b');
+    openToTitle();
+    expect(g.menu.menuSelect(1)).toBe('ok');
+    expect(g.title.title).not.toBeNull();
+    g.title.titleSelect(1);
+    expect(g.progress.hasFlag('b')).toBe(false);
+
+    // やめる：タイトルは開かず、いちばん上の「タイトルへ」に戻る
+    openToTitle();
+    expect(g.menu.menuSelect(2)).toBe('cancel');
+    expect(g.menu.menu).toEqual({ page: 'top', cursor: toTitleRow() });
+    expect(g.title.title).toBeNull();
+  });
+
   it('メニューの下のページから戻ると、いちばん上のその項目に戻る', () => {
     g.menu.openMenu();
     const rows = g.menu.menuRows('top');

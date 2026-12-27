@@ -3,7 +3,7 @@
  */
 import { ITEMS } from '../data/items';
 import type { SfxId } from '../data/types';
-import { changeSetting, menuRows, menuSelect, PAGE_TITLES, type Menu, type MenuRow } from '../logic/menu';
+import { changeSetting, menuRows, menuSelect, PAGE_TITLES, TO_TITLE_NOTE, type Menu, type MenuRow } from '../logic/menu';
 import { progress } from '../logic/progress';
 import { TEXT_SPEED_LABELS, VOLUME_MAX, type Settings } from '../logic/settings';
 
@@ -58,7 +58,11 @@ export function renderMenu(m: Menu | null, s: Settings) {
     .join('');
   // もちものでは、選んでいる物の説明を下に出す
   const sel = rows[m.cursor];
-  const text = m.page === 'items' ? (sel?.kind === 'item' ? ITEMS[sel.item].desc : progress.items.length ? '' : '何も持っていない。') : '';
+  // タイトルへ戻るページでは、セーブしないと消えることを出す
+  const text =
+    m.page === 'items' ? (sel?.kind === 'item' ? ITEMS[sel.item].desc : progress.items.length ? '' : '何も持っていない。')
+    : m.page === 'toTitle' ? TO_TITLE_NOTE
+    : '';
   note.textContent = text;
   note.hidden = !text;
 }

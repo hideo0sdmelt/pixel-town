@@ -15,7 +15,7 @@ import { DIRS, type Dir } from './logic/dir';
 import { updateEffects } from './logic/effects';
 import { move } from './logic/entities';
 import { examine } from './logic/interact';
-import { menu, menuActivate, menuBack, menuMove, openMenu } from './logic/menu';
+import { menu, menuActivate, menuBack, menuMove, onBackToTitle, openMenu } from './logic/menu';
 import { progress, resetProgress } from './logic/progress';
 import { saveGame } from './logic/save';
 import { onScriptMusic, onScriptSound, runScript, scriptRunning, updateScript } from './logic/script';
@@ -168,6 +168,11 @@ function tapMode(): TapMode {
 }
 initScreenTap(tapMode, action);
 onScriptSound(playSfx);
+// メニューからタイトルへ戻ったら、タイトルの曲だけにする（環境音は止める）
+onBackToTitle(() => {
+  playSong('title');
+  setAmbience(null);
+});
 onScriptMusic((cue) => playSong(cue === 'none' ? null : cue === 'scene' ? scene().def.music : cue));
 
 const applySettings = () => setAudio(settings.bgm, settings.se, settings.volume / VOLUME_MAX);
