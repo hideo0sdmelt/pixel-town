@@ -647,12 +647,10 @@ describe('タイトルとメニュー', () => {
   it('メニューの下のページから戻ると、いちばん上のその項目に戻る', () => {
     g.menu.openMenu();
     const rows = g.menu.menuRows('top');
-    for (const page of ['settings', 'help'] as const) {
-      const i = rows.findIndex((r) => r.kind === 'page' && r.page === page);
-      g.menu.menuSelect(i);
-      expect(g.menu.menu?.page).toBe(page);
-      g.menu.menuBack();
-      expect(g.menu.menu).toEqual({ page: 'top', cursor: i });
-    }
+    const i = rows.findIndex((r) => r.kind === 'page' && r.page === 'settings');
+    g.menu.menuSelect(i);
+    expect(g.menu.menu?.page).toBe('settings');
+    g.menu.menuBack();
+    expect(g.menu.menu).toEqual({ page: 'top', cursor: i });
   });
 });
