@@ -1,9 +1,9 @@
 /*
  * 洞窟の中の背景（岩壁・地面・置いてある物）を一度だけ描く。
  */
-import { K, T } from '../config';
+import { K, PAD, T } from '../config';
 import type { Scene } from '../logic/world';
-import { fill, makeCanvas, rnd } from './canvas';
+import { fill, makeBackground, rnd } from './canvas';
 
 let g: CanvasRenderingContext2D;
 let sc: Scene;
@@ -121,8 +121,8 @@ const TILES: Record<string, (x: number, y: number) => void> = {
 
 export function buildCave(s: Scene): HTMLCanvasElement {
   sc = s;
-  const bg = makeCanvas(s.W * T, s.H * T);
+  const bg = makeBackground(s.W, s.H);
   g = bg.getContext('2d')!;
-  for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) (TILES[s.map[y][x]] ?? ground)(x, y);
+  for (let y = -PAD; y < s.H + PAD; y++) for (let x = -PAD; x < s.W + PAD; x++) (TILES[ch(x, y)] ?? ground)(x, y);
   return bg;
 }

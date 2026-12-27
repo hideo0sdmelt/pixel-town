@@ -1,7 +1,7 @@
 /*
  * 毎フレームの描画。状態は読むだけで、書き換えない。
  */
-import { K, T, VH, VW } from '../config';
+import { K, PAD, T, VH, VW } from '../config';
 import { ITEMS } from '../data/items';
 import { cheats } from '../logic/cheats';
 import { fx } from '../logic/effects';
@@ -26,11 +26,8 @@ export function initRenderer(canvas: HTMLCanvasElement) {
   ctx.imageSmoothingEnabled = false;
 }
 
-/** 主人公を真ん中に。地図が画面より小さければ、地図を真ん中に置く */
-function camera(size: number, view: number, p: number) {
-  if (size <= view) return Math.round((size - view) / 2);
-  return Math.round(Math.max(0, Math.min(size - view, p + 8 - view / 2)));
-}
+/** 主人公をいつも画面の真ん中に。地図の端でも止めないので、場面を移っても主人公の位置は変わらない */
+const camera = (view: number, p: number) => Math.round(p + T / 2 - view / 2);
 
 /** 角を落とした四角 */
 function chamfer(x: number, y: number, w: number, h: number, c: string) {
@@ -121,13 +118,13 @@ export function draw(clock: number, busy: boolean, minimap: boolean) {
   const s = scene();
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, VW, VH);
-  cx = camera(s.W * T, VW, hero.px);
-  cy = camera(s.H * T, VH, hero.py);
+  cx = camera(VW, hero.px);
+  cy = camera(VH, hero.py);
   if (fx.shake > 0) {
     cx += Math.round(Math.sin(clock * 70) * 2);
     cy += Math.round(Math.sin(clock * 53) * 1.5);
   }
-  ctx.drawImage(backgroundOf(s), -cx, -cy);
+  ctx.drawImage(backgroundOf(s), -cx - PAD * T, -cy - PAD * T);
   if (s.def.fountain) fountain(s.def.fountain.x, s.def.fountain.y, clock);
 
   pickups(clock);

@@ -43,6 +43,11 @@ function set(down: string[], downLegs: string[][], up: string[], upLegs: string[
 const HUMAN_DOWN = ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khsssssshk...', '...ksessssesk...', '...kssssssssk...', '....kssssssk....', '...kccddddcck...', '..ksccccccccsk..', '..ksccccccccsk..', '...kddddddddk...'];
 const HUMAN_UP = ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhhhhhk...', '...kshhhhhhsk...', '....kssssssk....', '...kcccccccck...', '..ksccccccccsk..', '..ksccccccccsk..', '...kddddddddk...'];
 const HUMAN_SIDE = ['................', '.....kkkkkk.....', '....khhhhhhk....', '...khhhhhhhhk...', '...khhhhhhhhk...', '...khhhhssssk...', '...khhhsssesk...', '...khhssssssk...', '....kssssssk....', '....kccccdck....', '....kccsscck....', '....kccsscck....', '....kddddddk....'];
+/* なびくマフラー（r 色・R 影）。人の絵の 7〜12 段目を差し替える。端が後ろへはみ出し、影だけでも町の人と見分けがつく */
+const SCARF_ROW = 7;
+const SCARF_DOWN = ['...krrrrrrrrk...', '..krrrrrrrrrrkk.', '..kRrrrrrrRkrrrk', '..kscccccckrrrrk', '..kscccccckRrrk.', '...kddddddkkRk..'];
+const SCARF_UP = SCARF_DOWN;
+const SCARF_SIDE = ['...krrrrrrrrk...', 'kkkrrrrrrrrrk...', 'krrrrkRrrrrk....', 'krrrrkcsscck....', '.kRrkccsscck....', '..kkkddddddk....'];
 const HUMAN_LEGS_FB = [['....kppkkppk....', '....kppkkppk....', '....kkkkkkkk....'], ['....kppkkppk....', '....kkkkkppk....', '........kkkk....'], ['....kppkkppk....', '....kppkkkkk....', '....kkkk........']];
 const HUMAN_LEGS_SIDE = [['.....kppppk.....', '.....kppppk.....', '.....kkkkkk.....'], ['....kpppkppk....', '...kppk.kppk....', '...kkk...kkk....'], ['....kppkpppk....', '....kppk.kppk...', '....kkk...kkk...']];
 
@@ -184,7 +189,11 @@ const DOG_SIDE_LEGS = [
   ['...kok..kok.....', '...kkk..kkk.....'],
 ];
 
-function human(pal: Colors): SpriteSet {
+function human(pal: Colors, scarf?: [string, string]): SpriteSet {
+  if (scarf) {
+    const wear = (body: string[], rows: string[]) => body.slice(0, SCARF_ROW).concat(rows);
+    return set(wear(HUMAN_DOWN, SCARF_DOWN), HUMAN_LEGS_FB, wear(HUMAN_UP, SCARF_UP), HUMAN_LEGS_FB, wear(HUMAN_SIDE, SCARF_SIDE), HUMAN_LEGS_SIDE, { ...pal, r: scarf[0], R: scarf[1] });
+  }
   return set(HUMAN_DOWN, HUMAN_LEGS_FB, HUMAN_UP, HUMAN_LEGS_FB, HUMAN_SIDE, HUMAN_LEGS_SIDE, pal);
 }
 
@@ -194,7 +203,7 @@ const dog = () => set(DOG_DOWN, DOG_FB_LEGS, DOG_UP, DOG_UP_LEGS, DOG_SIDE, DOG_
 function makeSprites(look: Look): SpriteSet {
   if (look.kind === 'cat') return cat();
   if (look.kind === 'dog') return dog();
-  return human({ ...look.pal });
+  return human({ ...look.pal }, look.scarf);
 }
 
 const cache = new WeakMap<Look, SpriteSet>();

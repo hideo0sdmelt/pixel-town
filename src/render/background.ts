@@ -11,6 +11,7 @@ const BUILDERS = { town: buildTown, inn: buildInn, cave: buildCave };
 /** 描いた絵と、そのときの場面の番号（rev）。地図が変わって番号が進んだら描き直す */
 const cache = new Map<SceneId, { rev: number; bg: HTMLCanvasElement }>();
 
+/** 背景の絵。まわりに PAD マスの余白がある（canvas.ts の makeBackground） */
 export function backgroundOf(s: Scene): HTMLCanvasElement {
   let c = cache.get(s.def.id);
   if (c?.rev !== s.rev) {

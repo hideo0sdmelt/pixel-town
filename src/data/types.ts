@@ -13,7 +13,8 @@ export interface Palette {
   p: string;
 }
 
-export type Look = { kind: 'human'; pal: Palette } | { kind: 'cat' } | { kind: 'dog' };
+/** scarf：なびくマフラーの [色, 影の色]。主人公の目印なので、町の人には使わない */
+export type Look = { kind: 'human'; pal: Palette; scarf?: [color: string, shade: string] } | { kind: 'cat' } | { kind: 'dog' };
 
 /** 持ち物の種類。名前と説明は data/items.ts */
 export type ItemId = 'brooch' | 'storeroomKey';

@@ -1,3 +1,5 @@
+import { PAD, T } from '../config';
+
 /** 四角を 1 つ塗る */
 export function fill(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
   c.fillStyle = color;
@@ -8,6 +10,13 @@ export function makeCanvas(w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
+  return c;
+}
+
+/** 背景用の canvas。まわりに PAD マスの余白があり、地図の左上が (0, 0) になるようにずらしてある */
+export function makeBackground(W: number, H: number) {
+  const c = makeCanvas((W + PAD * 2) * T, (H + PAD * 2) * T);
+  c.getContext('2d')!.translate(PAD * T, PAD * T);
   return c;
 }
 

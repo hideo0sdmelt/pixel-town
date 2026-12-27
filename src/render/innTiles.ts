@@ -3,7 +3,7 @@
  */
 import { K, T } from '../config';
 import type { Scene } from '../logic/world';
-import { fill, makeCanvas, rnd } from './canvas';
+import { fill, makeBackground, rnd } from './canvas';
 
 let g: CanvasRenderingContext2D;
 let sc: Scene;
@@ -300,9 +300,10 @@ const TILES: Record<string, (x: number, y: number) => void> = {
   B: box,
 };
 
+/** 建物の中。部屋の外は描かない（画面では黒になる） */
 export function buildInn(s: Scene): HTMLCanvasElement {
   sc = s;
-  const bg = makeCanvas(s.W * T, s.H * T);
+  const bg = makeBackground(s.W, s.H);
   g = bg.getContext('2d')!;
   for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) (TILES[s.map[y][x]] ?? floor)(x, y);
   overlays();

@@ -1,17 +1,19 @@
 /*
  * 町の背景（地面・建物・木など、動かないもの）を一度だけ描く。
  */
-import { K, T } from '../config';
+import { K, PAD, T } from '../config';
 import type { Building } from '../data/types';
 import type { Scene } from '../logic/world';
-import { fill, makeCanvas, rnd } from './canvas';
+import { fill, makeBackground, makeCanvas, rnd } from './canvas';
 
 let g: CanvasRenderingContext2D;
 let sc: Scene;
 const R = (x: number, y: number, w: number, h: number, c: string) => fill(g, x, y, w, h, c);
 
-const isPath = (x: number, y: number) =>
-  x >= 0 && y >= 0 && x < sc.W && y < sc.H && (sc.map[y][x] === '=' || sc.map[y][x] === 'W');
+/** そのマスの記号。地図の外は、いちばん近い端のマスが続いているものとして扱う（道・森・川がその先へ延びて見える） */
+const ch = (x: number, y: number) => sc.map[Math.max(0, Math.min(sc.H - 1, y))][Math.max(0, Math.min(sc.W - 1, x))];
+
+const isPath = (x: number, y: number) => '=W'.includes(ch(x, y));
 
 function grass(x: number, y: number) {
   const X = x * T, Y = y * T;
@@ -179,8 +181,7 @@ function building(b: Building) {
   if (b.vane) vane(X + PW / 2, RY);
 }
 
-const isWater = (x: number, y: number) =>
-  x < 0 || y < 0 || x >= sc.W || y >= sc.H || sc.map[y][x] === '~' || sc.map[y][x] === 'k';
+const isWater = (x: number, y: number) => '~k'.includes(ch(x, y));
 
 /** 川。岸に接する側は、土と濃い水の縁どりをつける */
 function water(x: number, y: number) {
@@ -199,14 +200,11 @@ function dock(x: number, y: number) {
   const X = x * T, Y = y * T;
   R(X, Y + 2, T, 12, K);
   for (let i = 0; i < 4; i++) { R(X + i * 4, Y + 3, 3, 10, '#c98a4b'); R(X + i * 4, Y + 3, 3, 1, '#e0a866'); R(X + i * 4 + 3, Y + 3, 1, 10, '#6b4420'); }
-  if (isWater(x - 1, y) && sc.map[y][x - 1] !== 'k') { R(X, Y + 13, 2, 3, '#5d3a1e'); R(X, Y, 2, 3, '#5d3a1e'); }
+  if (isWater(x - 1, y) && ch(x - 1, y) !== 'k') { R(X, Y + 13, 2, 3, '#5d3a1e'); R(X, Y, 2, 3, '#5d3a1e'); }
 }
 
-/** 崖のマスか。地図の横の外は、崖が続いているものとして扱う */
-const isRock = (x: number, y: number) => {
-  if (y < 0 || y >= sc.H) return false;
-  return 'CE'.includes(sc.map[y][Math.max(0, Math.min(sc.W - 1, x))]);
-};
+/** 崖のマスか */
+const isRock = (x: number, y: number) => 'CE'.includes(ch(x, y));
 
 /** 切り立った崖。上のふちに草がかぶさり、下へ行くほど暗くなる */
 function rock(x: number, y: number) {
@@ -277,9 +275,9 @@ const TILES: Record<string, (x: number, y: number) => void> = {
 
 export function buildTown(s: Scene): HTMLCanvasElement {
   sc = s;
-  const bg = makeCanvas(s.W * T, s.H * T);
+  const bg = makeBackground(s.W, s.H);
   g = bg.getContext('2d')!;
-  for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) (TILES[s.map[y][x]] ?? grass)(x, y);
+  for (let y = -PAD; y < s.H + PAD; y++) for (let x = -PAD; x < s.W + PAD; x++) (TILES[ch(x, y)] ?? grass)(x, y);
   (s.def.buildings ?? []).forEach(building);
   return bg;
 }
